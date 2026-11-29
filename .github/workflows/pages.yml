@@ -64,9 +64,10 @@ jobs:
       - name: Assembler le site
         run: |
           mkdir -p site
-          cp monspoches-iteration1.html site/index.html
+          cp monspoches-iteration2.html site/index.html
           cp monspoches-editeur-zones.html site/editeur.html
           cp meadow-map.png site/apercu-prairie.png
+          cp bourg-map.png site/apercu-bourg.png
 
       - uses: actions/upload-pages-artifact@v3
         with:
