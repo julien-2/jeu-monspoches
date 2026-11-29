@@ -1,0 +1,83 @@
+# Workflow GitHub Pages — construit et publie le jeu MonsPoches.
+# À activer après les 2 réglages manuels sur GitHub :
+#   1. Settings → Pages → Source : « GitHub Actions »
+#   2. (optionnel) rendre le repo public pour un site public
+# URL attendue : https://julien-2.github.io/jeu-monspoches/
+name: Déployer le jeu sur GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  construire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Phaser n'est pas versionné (fichier vendor volumineux) : on le récupère.
+      - name: Récupérer Phaser 4
+        run: curl -sSfL -o phaser.min.js https://cdn.jsdelivr.net/npm/phaser@4.0.0/dist/phaser.min.js
+
+      # Pipeline de génération des assets (100 % libre, aucun asset tiers).
+      - name: Générer les assets et la banque QCM
+        run: |
+          node gen-heros.js
+          python3 tools/gen-tileset.py
+          node tools/gen-monstres.js
+          python3 tools/gen-qcm.py
+          python3 tools/build-assets.py
+
+      # Tests : le build ne part en ligne que si tout est au vert.
+      - name: Tests
+        run: |
+          node test-logic.js
+          node test-game.js
+          node test-editeur.js
+
+      - name: Construire les livrables autonomes
+        run: |
+          python3 build-single.py
+          python3 tools/build-editeur.py
+          python3 tools/gen-apercu.py
+
+      - name: Assembler le site
+        run: |
+          mkdir -p site
+          cp monspoches-iteration1.html site/index.html
+          cp monspoches-editeur-zones.html site/editeur.html
+          cp meadow-map.png site/apercu-prairie.png
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deployer:
+    needs: construire
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
