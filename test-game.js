@@ -278,7 +278,7 @@ function zoneGrotte() {
   }
   return {
     id: "grotte", nom: "Grotte Test", w: 10, h: 8, tuiles: tuiles, tauxRencontre: 0.5,
-    monstres: [{ id: "0001", poids: 10 }],
+    monstres: [{ id: "m01", poids: 10 }],
     liens: [{ x: 5, y: 6, zone: "prairie", xArrivee: 10, yArrivee: 8 }],
     depart: { x: 5, y: 5 }
   };
@@ -577,7 +577,7 @@ monde._kb["keydown-P"]();
 test("4.10 l'import d'une sauvegarde complète la collection", function () {
   el("par-export").onclick();                       // ré-exporte l'état courant
   var exporte = JSON.parse(el("par-json").value);
-  exporte.captures.push({ id: "0025", nom: "Pikachu", brillant: false, jour: "2026-11-29" });
+  exporte.captures.push({ id: "m07", nom: "Fulgriotte", brillant: false, jour: "2026-11-29" });
   el("par-json").value = JSON.stringify(exporte);
   el("par-import").onclick();
   assert.strictEqual(saveLue().captures.length, 3);
@@ -591,12 +591,12 @@ test("4.10 un import invalide est refusé", function () {
 });
 test("4.10 la collection affiche les espèces capturées", function () {
   monde._kb["keydown-C"]();
-  assertVrai(el("collection-liste").innerHTML.indexOf("???") < 0 || el("collection-liste").innerHTML.indexOf("Pikachu") >= 0,
+  assertVrai(el("collection-liste").innerHTML.indexOf("???") < 0 || el("collection-liste").innerHTML.indexOf("Fulgriotte") >= 0,
     "au moins une espèce nommée visible");
-  assertVrai(el("collection-liste").innerHTML.indexOf("Bulbasaur") >= 0 ||
-            el("collection-liste").innerHTML.indexOf("Charmander") >= 0 ||
-            el("collection-liste").innerHTML.indexOf("Squirtle") >= 0 ||
-            el("collection-liste").innerHTML.indexOf("Pikachu") >= 0,
+  assertVrai(el("collection-liste").innerHTML.indexOf("Bourgeon") >= 0 ||
+            el("collection-liste").innerHTML.indexOf("Pyrillon") >= 0 ||
+            el("collection-liste").innerHTML.indexOf("Goutelle") >= 0 ||
+            el("collection-liste").innerHTML.indexOf("Fulgriotte") >= 0,
     "un nom de capture affiché");
 });
 

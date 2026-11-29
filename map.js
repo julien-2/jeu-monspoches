@@ -46,10 +46,10 @@
     tuiles: d,
     tauxRencontre: 0.12,
     monstres: [
-      { id: "0001", poids: 18.33 }, { id: "0004", poids: 18.33 }, { id: "0007", poids: 18.33 },
-      { id: "0002", poids: 7 }, { id: "0005", poids: 7 }, { id: "0008", poids: 7 },
-      { id: "0025", poids: 7 }, { id: "0133", poids: 7 },
-      { id: "0003", poids: 4 }, { id: "0006", poids: 4 }, { id: "0009", poids: 4 }
+      { id: "m01", poids: 18.33 }, { id: "m02", poids: 18.33 }, { id: "m03", poids: 18.33 },
+      { id: "m04", poids: 7 }, { id: "m05", poids: 7 }, { id: "m06", poids: 7 },
+      { id: "m07", poids: 7 }, { id: "m08", poids: 7 },
+      { id: "m09", poids: 4 }, { id: "m10", poids: 4 }, { id: "m11", poids: 4 }
     ],
     liens: [],
     depart: { x: 10, y: 8 }

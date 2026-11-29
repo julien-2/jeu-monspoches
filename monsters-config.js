@@ -1,166 +1,135 @@
-/* monsters-config.js — généré par tools/build-assets.py */
+/* monsters-config.js — généré par tools/gen-monstres.js (11 espèces 100 % originales) */
 window.MONSTRES_CFG = [
  {
-  "id": "0001",
-  "nom": "Bulbasaur",
+  "id": "m01",
+  "nom": "Bourgeon",
   "rarete": "commun",
-  "fw": 32,
-  "fh": 40,
-  "frames": 3,
-  "durs": [
-   40,
-   6,
-   6
-  ]
- },
- {
-  "id": "0004",
-  "nom": "Charmander",
-  "rarete": "commun",
-  "fw": 32,
-  "fh": 40,
-  "frames": 4,
-  "durs": [
-   12,
-   8,
-   8,
-   8
-  ]
- },
- {
-  "id": "0007",
-  "nom": "Squirtle",
-  "rarete": "commun",
-  "fw": 32,
-  "fh": 32,
-  "frames": 8,
-  "durs": [
-   30,
-   2,
-   2,
-   4,
-   4,
-   4,
-   2,
-   2
-  ]
- },
- {
-  "id": "0002",
-  "nom": "Ivysaur",
-  "rarete": "rare",
-  "fw": 32,
-  "fh": 32,
-  "frames": 4,
-  "durs": [
-   40,
-   12,
-   12,
-   12
-  ]
- },
- {
-  "id": "0005",
-  "nom": "Charmeleon",
-  "rarete": "rare",
-  "fw": 32,
-  "fh": 56,
-  "frames": 6,
-  "durs": [
-   40,
-   2,
-   3,
-   3,
-   3,
-   2
-  ]
- },
- {
-  "id": "0008",
-  "nom": "Wartortle",
-  "rarete": "rare",
-  "fw": 24,
-  "fh": 40,
-  "frames": 4,
-  "durs": [
-   40,
-   2,
-   2,
-   2
-  ]
- },
- {
-  "id": "0025",
-  "nom": "Pikachu",
-  "rarete": "rare",
-  "fw": 40,
-  "fh": 56,
-  "frames": 6,
-  "durs": [
-   40,
-   2,
-   3,
-   3,
-   3,
-   2
-  ]
- },
- {
-  "id": "0133",
-  "nom": "Eevee",
-  "rarete": "rare",
-  "fw": 24,
-  "fh": 32,
+  "fw": 28,
+  "fh": 24,
   "frames": 2,
   "durs": [
-   16,
-   16
+   24,
+   24
   ]
  },
  {
-  "id": "0003",
-  "nom": "Venusaur",
-  "rarete": "legendaire",
-  "fw": 32,
-  "fh": 32,
-  "frames": 4,
+  "id": "m02",
+  "nom": "Pyrillon",
+  "rarete": "commun",
+  "fw": 30,
+  "fh": 24,
+  "frames": 2,
   "durs": [
-   30,
-   16,
-   12,
-   16
+   24,
+   24
   ]
  },
  {
-  "id": "0006",
-  "nom": "Charizard",
-  "rarete": "legendaire",
-  "fw": 40,
-  "fh": 48,
-  "frames": 4,
+  "id": "m03",
+  "nom": "Goutelle",
+  "rarete": "commun",
+  "fw": 28,
+  "fh": 24,
+  "frames": 2,
   "durs": [
-   15,
-   15,
-   15,
-   15
+   24,
+   24
   ]
  },
  {
-  "id": "0009",
-  "nom": "Blastoise",
-  "rarete": "legendaire",
-  "fw": 40,
-  "fh": 40,
-  "frames": 8,
+  "id": "m04",
+  "nom": "Florilègre",
+  "rarete": "rare",
+  "fw": 34,
+  "fh": 30,
+  "frames": 2,
   "durs": [
-   32,
-   12,
-   4,
-   4,
-   4,
-   4,
-   4,
-   8
+   24,
+   24
+  ]
+ },
+ {
+  "id": "m05",
+  "nom": "Brasierac",
+  "rarete": "rare",
+  "fw": 36,
+  "fh": 30,
+  "frames": 2,
+  "durs": [
+   24,
+   24
+  ]
+ },
+ {
+  "id": "m06",
+  "nom": "Carapluie",
+  "rarete": "rare",
+  "fw": 34,
+  "fh": 28,
+  "frames": 2,
+  "durs": [
+   24,
+   24
+  ]
+ },
+ {
+  "id": "m07",
+  "nom": "Fulgriotte",
+  "rarete": "rare",
+  "fw": 30,
+  "fh": 26,
+  "frames": 2,
+  "durs": [
+   24,
+   24
+  ]
+ },
+ {
+  "id": "m08",
+  "nom": "Zibouline",
+  "rarete": "rare",
+  "fw": 34,
+  "fh": 28,
+  "frames": 2,
+  "durs": [
+   24,
+   24
+  ]
+ },
+ {
+  "id": "m09",
+  "nom": "Sylvaure",
+  "rarete": "legendaire",
+  "fw": 42,
+  "fh": 36,
+  "frames": 2,
+  "durs": [
+   24,
+   24
+  ]
+ },
+ {
+  "id": "m10",
+  "nom": "Pyrosaure",
+  "rarete": "legendaire",
+  "fw": 42,
+  "fh": 36,
+  "frames": 2,
+  "durs": [
+   24,
+   24
+  ]
+ },
+ {
+  "id": "m11",
+  "nom": "Torrentaume",
+  "rarete": "legendaire",
+  "fw": 42,
+  "fh": 34,
+  "frames": 2,
+  "durs": [
+   24,
+   24
   ]
  },
 ];

@@ -264,13 +264,13 @@ test("5. le taux de rencontre se règle en pourcentage", function () {
 
 /* ================= 6. monstres ================= */
 test("6. cocher des monstres avec leurs poids", function () {
-  E.setMonstre("0001", true, 12);
-  E.setMonstre("0002", true);
-  eq(zone().monstres, [{ id: "0001", poids: 12 }, { id: "0002", poids: 10 }]);
+  E.setMonstre("m01", true, 12);
+  E.setMonstre("m02", true);
+  eq(zone().monstres, [{ id: "m01", poids: 12 }, { id: "m02", poids: 10 }]);
 });
 test("6. décocher retire sans toucher aux autres", function () {
-  E.setMonstre("0001", false);
-  eq(zone().monstres, [{ id: "0002", poids: 10 }]);
+  E.setMonstre("m01", false);
+  eq(zone().monstres, [{ id: "m02", poids: 10 }]);
 });
 test("6. la liste des monstres propose les 11 espèces", function () {
   E.rafraichir();
@@ -285,7 +285,7 @@ test("7. avertissement : aucun monstre coché", function () {
 });
 test("7. avertissement : aucune herbe haute", function () {
   E.remplirHerbe(); E.bordureBuissons();
-  zone().monstres = [{ id: "0001", poids: 10 }];
+  zone().monstres = [{ id: "m01", poids: 10 }];
   assert.ok(E.problemes().some(function (s) { return s.indexOf("herbe haute") >= 0; }));
 });
 test("7. avertissement : lien vers une zone inconnue", function () {

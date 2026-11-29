@@ -174,7 +174,7 @@ function zoneMinimale() {
   for (var y = 0; y < 8; y++) { var l = []; for (var x = 0; x < 8; x++) l.push(ZC.herbeBase(x, y)); tuiles.push(l); }
   return {
     id: "grotte-test", nom: "Grotte Test", w: 8, h: 8, tuiles: tuiles,
-    tauxRencontre: 0.1, monstres: [{ id: "0001", poids: 5 }], liens: [], depart: { x: 3, y: 3 }
+    tauxRencontre: 0.1, monstres: [{ id: "m01", poids: 5 }], liens: [], depart: { x: 3, y: 3 }
   };
 }
 test("validerZone accepte une zone minimale", function () {
@@ -230,7 +230,7 @@ test("validerZone rejette un monstre inconnu", function () {
   assert.throws(function () { ZC.validerZone(v); }, /monstre inconnu/);
 });
 test("validerZone rejette un poids invalide", function () {
-  var v = zoneMinimale(); v.monstres = [{ id: "0001", poids: 0 }];
+  var v = zoneMinimale(); v.monstres = [{ id: "m01", poids: 0 }];
   assert.throws(function () { ZC.validerZone(v); }, /poids/);
 });
 test("validerZone rejette un départ bloquant ou hors carte", function () {
@@ -391,7 +391,7 @@ test("chargeSave vierge puis round-trip complet", function () {
   eq(s.vus, [], "questions vues vierges");
   assert.strictEqual(s.position, null);
   eq(s.options, { zoom: 2, domaines: null, son: true, volume: 60 });
-  s.captures.push({ id: "0001", nom: "Bulbasaur", brillant: true, jour: "2026-11-29" });
+  s.captures.push({ id: "m01", nom: "Bourgeon", brillant: true, jour: "2026-11-29" });
   s.position = { zone: "prairie", x: 10, y: 6 };
   s.options.zoom = 3; s.options.domaines = ["nombres-et-calculs"]; s.options.volume = 40;
   L.ecritSave(s);
@@ -400,7 +400,7 @@ test("chargeSave vierge puis round-trip complet", function () {
 });
 test("importSave : fusionne avec les défauts, rejette l'invalide", function () {
   var s = L.chargeSave();
-  s.captures.push({ id: "0004", nom: "Charmander", brillant: false, jour: "2026-11-29" });
+  s.captures.push({ id: "m02", nom: "Pyrillon", brillant: false, jour: "2026-11-29" });
   var txt = L.exportSave(s);
   var imp = L.importSave(txt);
   eq(imp.captures, s.captures);

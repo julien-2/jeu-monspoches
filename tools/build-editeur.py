@@ -33,7 +33,7 @@ remplace("/*__MAP_JS__*/", (RACINE / "map.js").read_text(encoding="utf-8"))
 remplace("__TILESET_DATAURI__", datauri(RACINE / "assets" / "meadow.png"))
 # 5. les portraits (un par monstre, pour la liste à cocher)
 cfg = (RACINE / "monsters-config.js").read_text(encoding="utf-8")
-ids = re.findall(r'"id":\s*"(\d+)"', cfg)
+ids = re.findall(r'"id":\s*"(m\d+)"', cfg)
 assert len(ids) == 11, f"{len(ids)} monstres trouvés dans monsters-config.js"
 portraits = [{"id": i, "src": datauri(RACINE / "assets" / "monspoches" / i / "portraits" / "Normal.png")}
              for i in ids]
