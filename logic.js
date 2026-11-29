@@ -29,7 +29,11 @@
   ];
 
   /* ---------- options par défaut (menu de paramétrage) ---------- */
-  var OPTIONS_DEFAUT = { zoom: 2, domaines: null, son: true, volume: 60 };
+  var OPTIONS_DEFAUT = { zoom: 2, domaines: null, son: true, volume: 60, tenue: 0 };
+  var NB_TENUES = 7;                     // tenue 0 (dresseur) + 6 tenues de la boutique
+  function lireTenue(v) {                // tenue sauvegardée : entier 0..NB_TENUES-1, sinon 0
+    return (Number.isInteger(v) && v >= 0 && v < NB_TENUES) ? v : 0;
+  }
 
   /* ---------- zones ---------- */
   function zone(id) {
@@ -54,6 +58,13 @@
     for (var i = 0; i < (z.liens || []).length; i++) {
       var l = z.liens[i];
       if (l.x === x && l.y === y) return l;
+    }
+    return null;
+  }
+  function pnjAt(z, x, y) {
+    var liste = (z && z.pnj) || [];
+    for (var i = 0; i < liste.length; i++) {
+      if (liste[i].x === x && liste[i].y === y) return liste[i];
     }
     return null;
   }
@@ -111,9 +122,10 @@
     return { capture: score >= 2, brillant: score >= 3 };
   }
 
-  /* ---------- sauvegarde (captures + options + position) ---------- */
+  /* ---------- sauvegarde (captures + options + position + compagnon) ---------- */
   function saveVierge() {
-    return { captures: [], vus: [], position: null, options: JSON.parse(JSON.stringify(OPTIONS_DEFAUT)) };
+    return { captures: [], vus: [], position: null, compagnon: null,
+             options: JSON.parse(JSON.stringify(OPTIONS_DEFAUT)) };
   }
   function chargeSave() {
     var s = saveVierge();
@@ -125,10 +137,13 @@
         if (lu && Array.isArray(lu.vus)) s.vus = lu.vus;
         if (lu && lu.position && typeof lu.position.zone === "string" &&
             Number.isInteger(lu.position.x) && Number.isInteger(lu.position.y)) s.position = lu.position;
+        if (lu && lu.compagnon && typeof lu.compagnon.id === "string" &&
+            typeof lu.compagnon.nom === "string") s.compagnon = lu.compagnon;
         if (lu && lu.options) {
           for (var k in OPTIONS_DEFAUT) {
             if (lu.options[k] !== undefined) s.options[k] = lu.options[k];
           }
+          s.options.tenue = lireTenue(s.options.tenue);
         }
       }
     } catch (e) { /* sauvegarde illisible : repart à zéro */ }
@@ -147,10 +162,13 @@
     if (Array.isArray(lu.vus)) s.vus = lu.vus;
     if (lu.position && typeof lu.position.zone === "string" &&
         Number.isInteger(lu.position.x) && Number.isInteger(lu.position.y)) s.position = lu.position;
+    if (lu.compagnon && typeof lu.compagnon.id === "string" &&
+        typeof lu.compagnon.nom === "string") s.compagnon = lu.compagnon;
     if (lu.options) {
       for (var k in OPTIONS_DEFAUT) {
         if (lu.options[k] !== undefined) s.options[k] = lu.options[k];
       }
+      s.options.tenue = lireTenue(s.options.tenue);
     }
     return s;
   }
@@ -162,13 +180,15 @@
   }
   function noteCapture(s, monstre, brillant) {
     s.captures.push({ id: monstre.id, nom: monstre.nom, brillant: !!brillant, jour: new Date().toISOString().slice(0, 10) });
+    if (!s.compagnon) s.compagnon = { id: monstre.id, nom: monstre.nom };   // le 1er capturé devient compagnon
   }
 
   var api = {
     TAUX_RENCONTRE_DEFAUT: TAUX_RENCONTRE_DEFAUT, GRACE_PAS: GRACE_PAS, ANTI_REPETITION: ANTI_REPETITION,
     RARETES: RARETES, DOMAINES: DOMAINES, OPTIONS_DEFAUT: OPTIONS_DEFAUT, CLE_SAVE: CLE_SAVE,
     zone: zone, zoneDefaut: zoneDefaut,
-    dansLaZone: dansLaZone, tuile: tuile, marchable: marchable, herbeHaute: herbeHaute, lienAt: lienAt,
+    dansLaZone: dansLaZone, tuile: tuile, marchable: marchable, herbeHaute: herbeHaute,
+    lienAt: lienAt, pnjAt: pnjAt, NB_TENUES: NB_TENUES,
     tirageMonstre: tirageMonstre, echantillonner: echantillonner, resultatCapture: resultatCapture,
     chargeSave: chargeSave, ecritSave: ecritSave, effaceSave: effaceSave,
     exportSave: exportSave, importSave: importSave, noteVus: noteVus, noteCapture: noteCapture

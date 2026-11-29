@@ -1,6 +1,7 @@
 /* zones-core.js — cœur partagé entre l'éditeur de zones et le jeu (pur, testable dans Node)
    Format de zone "zones-monspoches/v1" :
-   { id, nom, w, h, tuiles[y][x], tauxRencontre, monstres:[{id,poids}], liens:[{x,y,zone,xArrivee,yArrivee}], depart:{x,y} }
+   { id, nom, w, h, tuiles[y][x], tauxRencontre, monstres:[{id,poids}], liens:[{x,y,zone,xArrivee,yArrivee}],
+     depart:{x,y}, pnj:[{personnage,x,y,dir,nom,repliques,action}] }   (pnj : optionnel, itération 2)
    Fournit : la classification des tuiles, les rives automatiques de l'eau et la validation d'une zone. */
 (function (root) {
   "use strict";
@@ -17,10 +18,25 @@
     EAUX_RIVES: [46, 382, 310, 381,                   // eau
                  22, 70, 45, 47,                      // rives N, S, O, E
                  21, 23, 69, 71,                       // coins TL, TR, BL, BR
-                 238, 429, 430, 477, 478]              // variantes de rives
+                 238, 429, 430, 477, 478],             // variantes de rives
+    /* village (itération 2, rangée 16 du tileset) */
+    ARBRE: 384,
+    TOITS: [385, 386, 387],                           // toit de maison : gauche, milieu, droite
+    MURS: [388, 390],                                 // mur avec fenêtre : gauche, droite
+    PORTE: 389,
+    CLOTURE: 391,
+    PUITS: 392,
+    PANNEAU: 393,
+    DALLE: 394
   };
   var BLOQUANTS = {};
-  [TUILES.BUISSON].concat(TUILES.EAUX_RIVES).forEach(function (t) { BLOQUANTS[t] = 1; });
+  [TUILES.BUISSON, TUILES.ARBRE, TUILES.PORTE, TUILES.CLOTURE, TUILES.PUITS, TUILES.PANNEAU]
+    .concat(TUILES.EAUX_RIVES).concat(TUILES.TOITS).concat(TUILES.MURS)
+    .forEach(function (t) { BLOQUANTS[t] = 1; });
+
+  /* PNJ connus (générés par gen-heros.js, sprites assets/pnj-<personnage>-*) */
+  var PERSONNAGES_PNJ = ["maire", "marchande", "enfant", "coiffeuse", "facteur", "marchand", "sportive"];
+  var ACTIONS_PNJ = [null, "boutique"];
 
   function herbeBase(x, y) { return TUILES.HERBES[(x * 31 + y * 17) % TUILES.HERBES.length]; }
   function estEauOuRive(t) { return TUILES.EAUX_RIVES.indexOf(t) >= 0; }
@@ -98,15 +114,53 @@
         depart.x < 0 || depart.y < 0 || depart.x >= w || depart.y >= h)
       throw new Error("point de départ absent ou hors carte");
     if (estBloquant(z.tuiles[depart.y][depart.x])) throw new Error("le point de départ est sur une tuile bloquante");
+
+    /* PNJ (itération 2, optionnel) : personnage connu, position praticable et libre */
+    var pnj = [];
+    (Array.isArray(z.pnj) ? z.pnj : []).forEach(function (p, i) {
+      if (!p || PERSONNAGES_PNJ.indexOf(p.personnage) < 0)
+        throw new Error("PNJ n°" + (i + 1) + " : personnage inconnu (choisir parmi " + PERSONNAGES_PNJ.join(", ") + ")");
+      if (!Number.isInteger(p.x) || !Number.isInteger(p.y) || p.x < 0 || p.y < 0 || p.x >= w || p.y >= h)
+        throw new Error("PNJ n°" + (i + 1) + " : position hors carte");
+      if (estBloquant(z.tuiles[p.y][p.x]))
+        throw new Error("PNJ n°" + (i + 1) + " (" + p.personnage + ") : posé sur une tuile bloquante");
+      if (p.x === depart.x && p.y === depart.y)
+        throw new Error("PNJ n°" + (i + 1) + " : posé sur le point de départ");
+      for (var j = 0; j < liens.length; j++) {
+        if (liens[j].x === p.x && liens[j].y === p.y)
+          throw new Error("PNJ n°" + (i + 1) + " : posé sur un lien (il en bloquerait l'accès)");
+      }
+      for (var k = 0; k < pnj.length; k++) {
+        if (pnj[k].x === p.x && pnj[k].y === p.y)
+          throw new Error("PNJ n°" + (i + 1) + " : deux PNJ sur la même tuile");
+      }
+      var repliques = [];
+      (Array.isArray(p.repliques) ? p.repliques : []).forEach(function (r) {
+        var t = String(r || "").trim();
+        if (t) repliques.push(t.slice(0, 220));
+      });
+      var action = (p.action === undefined || p.action === null) ? null : p.action;
+      if (ACTIONS_PNJ.indexOf(action) < 0)
+        throw new Error("PNJ n°" + (i + 1) + " : action inconnue (" + p.action + ")");
+      pnj.push({
+        personnage: p.personnage, x: p.x, y: p.y,
+        dir: (["Down", "Up", "Left", "Right"].indexOf(p.dir) >= 0) ? p.dir : "Down",
+        nom: String(p.nom || p.personnage).slice(0, 24),
+        repliques: repliques, action: action
+      });
+    });
+
     return {
       format: FORMAT, id: id, nom: String(z.nom || id).slice(0, 40),
       w: w, h: h, tuiles: z.tuiles, tauxRencontre: taux,
-      monstres: monstres, liens: liens, depart: { x: depart.x, y: depart.y }
+      monstres: monstres, liens: liens, depart: { x: depart.x, y: depart.y },
+      pnj: pnj
     };
   }
 
   var api = {
     FORMAT: FORMAT, TUILES: TUILES, BLOQUANTS: BLOQUANTS,
+    PERSONNAGES_PNJ: PERSONNAGES_PNJ, ACTIONS_PNJ: ACTIONS_PNJ,
     herbeBase: herbeBase, estEauOuRive: estEauOuRive, estBloquant: estBloquant,
     calculeRives: calculeRives, validerZone: validerZone
   };

@@ -54,6 +54,8 @@ var IDS = ["canvas", "message", "lien-pos", "lien-zone", "lien-x", "lien-y", "bo
   "btn-exemple", "biblio-liste", "monstre-liste", "validation-liste"];
 var OUTILS = [["btn-herbe", "herbe"], ["btn-herbe-haute", "herbe-haute"], ["btn-eau", "eau"],
   ["btn-sable", "sable"], ["btn-buisson", "buisson"], ["btn-gomme", "gomme"],
+  ["btn-arbre", "arbre"], ["btn-dalle", "dalle"], ["btn-cloture", "cloture"],
+  ["btn-panneau", "panneau"], ["btn-puits", "puits"], ["btn-maison", "maison"],
   ["btn-lien", "lien"], ["btn-depart", "depart"]];
 var TOOLS = [];
 var DOC = {
@@ -159,6 +161,33 @@ test("2. sable et buisson, puis gomme", function () {
   assert.strictEqual(zone().tuiles[3][3], T.BUISSON);
   E.setOutil("gomme"); E.clic(3, 3);
   assert.ok(T.HERBES.indexOf(zone().tuiles[3][3]) >= 0, "gomme = herbe");
+});
+test("2. les pinceaux du village peignent les nouvelles tuiles (itération 2)", function () {
+  E.setOutil("arbre"); E.clic(2, 2);
+  assert.strictEqual(zone().tuiles[2][2], T.ARBRE, "arbre");
+  E.setOutil("dalle"); E.clic(2, 2);
+  assert.strictEqual(zone().tuiles[2][2], T.DALLE, "dalle");
+  E.setOutil("cloture"); E.clic(2, 2);
+  assert.strictEqual(zone().tuiles[2][2], T.CLOTURE, "clôture");
+  E.setOutil("panneau"); E.clic(2, 2);
+  assert.strictEqual(zone().tuiles[2][2], T.PANNEAU, "panneau");
+  E.setOutil("puits"); E.clic(2, 2);
+  assert.strictEqual(zone().tuiles[2][2], T.PUITS, "puits");
+});
+test("2. l'outil maison pose un toit 3×1 et une rangée mur/porte/mur", function () {
+  E.setOutil("maison"); E.clic(5, 5);
+  var z = zone();
+  eq([z.tuiles[5][5], z.tuiles[5][6], z.tuiles[5][7]], T.TOITS, "toits g/m/d");
+  eq([z.tuiles[6][5], z.tuiles[6][6], z.tuiles[6][7]], [T.MURS[0], T.PORTE, T.MURS[1]], "murs + porte");
+});
+test("2. la maison près du bord droit est clampée dans la carte", function () {
+  E.setOutil("maison"); E.clic(zone().w - 1, 5);   // un clic de trop à droite : décalé de 2
+  var z = zone();
+  var x0 = z.w - 3;
+  assert.strictEqual(z.tuiles[5][x0], T.TOITS[0], "le toit ne sort pas de la carte");
+  assert.strictEqual(z.tuiles[6][x0 + 1], T.PORTE);
+  E.setOutil("gomme");                              // on nettoie pour les tests suivants
+  for (var y = 5; y <= 6; y++) for (var x = x0; x <= x0 + 2; x++) E.clic(x, y);
 });
 test("2. peindre hors bornes est sans effet ni erreur", function () {
   var avant = JSON.stringify(zone().tuiles);

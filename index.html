@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MonsPoches — Prairie Miniature (itération 1)</title>
+<title>MonsPoches — Prairie et Bourg (itération 2)</title>
 <style>
   :root { font-family: "Segoe UI", system-ui, sans-serif; color: #22335c; background: #dcecd2; }
   * { box-sizing: border-box; }
@@ -91,13 +91,43 @@
   #par-json, #par-zone-json { width: 100%; height: 64px; font: 11px/1.4 monospace; border: 1px solid #cbbfa9;
               border-radius: 6px; padding: 6px; background: #fbf7ee; margin-top: 6px; }
 
+  /* ---- dialogue PNJ (itération 2) ---- */
+  #dialogue { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+              width: min(920px, 94%); background: #fff8e6; border: 4px solid #3850a0;
+              border-radius: 14px; padding: 12px 16px; z-index: 15; display: flex; gap: 14px;
+              align-items: center; box-shadow: 0 8px 22px rgba(20, 30, 60, 0.3); }
+  #dialogue-portrait { width: 80px; height: 80px; image-rendering: pixelated;
+                       background: #eef3ff; border: 3px solid #8ea6d8; border-radius: 12px; }
+  #dialogue-corps { flex: 1; min-width: 0; }
+  #dialogue-nom { font-size: 14px; font-weight: 700; color: #d86a2a; margin-bottom: 2px; }
+  #dialogue-texte { font-size: 18px; font-weight: 600; line-height: 1.35; }
+  #dialogue-continuer { margin-top: 8px; font-size: 16px; font-weight: 700; padding: 7px 14px;
+                        background: #ffd24a; border: 3px solid #a8801a; border-radius: 10px;
+                        cursor: pointer; float: right; }
+  #dialogue-continuer:hover { background: #ffe27a; }
+
+  /* ---- boutique de tenues (itération 2) ---- */
+  #boutique { position: absolute; inset: 0; background: rgba(240, 246, 234, 0.96); z-index: 18;
+              padding: 16px; display: flex; flex-direction: column; }
+  #boutique h2 { margin: 0 0 2px; font-size: 20px; }
+  #boutique .ferme-note { font-size: 12px; color: #7a6f83; margin: 0 0 10px; }
+  #boutique-liste { display: flex; flex-wrap: wrap; gap: 12px; overflow: auto; }
+  .bout-carte { width: 128px; background: #fffdf7; border: 3px solid #8ea6d8; border-radius: 12px;
+                padding: 10px 6px; text-align: center; cursor: pointer; display: flex;
+                flex-direction: column; align-items: center; gap: 4px; }
+  .bout-carte:hover { background: #eef3ff; }
+  .bout-carte.portee { border-color: #4a9a44; background: #e2f4dc; }
+  .bout-carte img { width: 80px; height: 80px; image-rendering: pixelated; }
+  .bout-nom { font-size: 14px; font-weight: 700; }
+  .bout-etat { font-size: 12px; color: #7a6f83; }
+
   p.hint { font-size: 12px; color: #6f7f6a; margin: 8px 0 0; text-align: center; }
   p.credit { font-size: 10px; color: #9aa89a; margin: 4px 0 0; text-align: center; max-width: 640px; }
 </style>
 </head>
 <body>
-<h1>MonsPoches — <span>Prairie Miniature</span></h1>
-<p class="sous">Itération 1 · explorer · herbes hautes · capture par QCM (CE1) · éditeur de zones</p>
+<h1>MonsPoches — <span>Prairie et Bourg</span></h1>
+<p class="sous">Itération 2 · village et PNJ · compagnon MonsPoche · boutique de tenues · capture par QCM (CE1) · éditeur de zones</p>
 
 <div id="cadre">
   <div id="jeu"></div>
@@ -106,7 +136,7 @@
     <div class="pastille" id="hud-captures">🎒 0 MonsPoche</div>
     <div class="pastille" id="hud-especes">📖 0/11 espèces</div>
   </div>
-  <div id="astuce">Flèches / ZQSD : marcher · C : collection · P : paramètres</div>
+  <div id="astuce">Flèches / ZQSD : marcher · Entrée : parler · C : collection · P : paramètres</div>
   <div id="toast"></div>
 
   <div id="qcm" hidden>
@@ -115,6 +145,21 @@
     <div id="qcm-choix"></div>
     <div id="qcm-feedback" hidden></div>
     <button id="qcm-continuer" hidden></button>
+  </div>
+
+  <div id="dialogue" hidden>
+    <img id="dialogue-portrait" src="" alt="">
+    <div id="dialogue-corps">
+      <div id="dialogue-nom"></div>
+      <div id="dialogue-texte"></div>
+      <button id="dialogue-continuer">Continuer ▶</button>
+    </div>
+  </div>
+
+  <div id="boutique" hidden>
+    <h2>👗 Boutique de tenues</h2>
+    <p class="ferme-note">Coiffeuse Rieuse : « Essaie, c'est gratuit ! » · Échap pour fermer · la tenue portée est enregistrée</p>
+    <div id="boutique-liste"></div>
   </div>
 
   <div id="collection" hidden>
@@ -174,7 +219,9 @@
 
 <p class="hint"><b>Comment jouer :</b> marche dans les touffes d'herbe haute (herbes sombres) pour rencontrer
 des MonsPoches. Réponds aux questions de CE1 : <b>2 bonnes réponses sur 3 = capture</b>, 3 sur 3 = MonsPoche <b>brillant</b> !
-Les buissons à baies et l'étang bloquent le passage. <b>P</b> ouvre les paramètres (zoom, thèmes, son, zones, sauvegarde).</p>
+Ton premier capturé te <b>suit partout</b> 🐾. Au nord de la prairie, le sentier mène au <b>Bourg des Coccinelles</b> :
+parle aux habitants avec <b>Entrée</b> (ou cogne-toi à eux !), et la coiffeuse propose des <b>tenues</b> à essayer.
+<b>P</b> ouvre les paramètres (zoom, thèmes, son, zones, sauvegarde).</p>
 <p class="credit">Jeu éducatif libre — tuiles, héros et MonsPoches 100 % générés par code pour ce projet (aucun asset tiers) ·
 questions : banque QCM CE1 générée pour le projet (BO 2024)</p>
 
@@ -183,6 +230,7 @@ questions : banque QCM CE1 générée pour le projet (BO 2024)</p>
 <script src="zones-core.js"></script>
 <script src="map.js"></script>
 <script src="monsters-config.js"></script>
+<script src="personnages-config.js"></script>
 <script src="qcm-bank.js"></script>
 <script src="logic.js"></script>
 <script src="game.js"></script>

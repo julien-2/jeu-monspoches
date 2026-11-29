@@ -178,6 +178,170 @@ def tuile_coin(cotes, i, decal=0):
     return t
 
 
+# ---------- tuiles village (itération 2, rangée 16 : indices 384-394) ----------
+TOIT = (188, 72, 60, 255)
+TOIT_CLAIR = (214, 104, 88, 255)
+TOIT_SOMBRE = (148, 52, 44, 255)
+MUR = (233, 221, 191, 255)
+MUR_SOMBRE = (206, 191, 158, 255)
+MUR_FONCE = (180, 164, 132, 255)
+BOIS = (124, 84, 52, 255)
+BOIS_SOMBRE = (92, 60, 36, 255)
+PIERRE = (198, 194, 186, 255)
+PIERRE_SOMBRE = (172, 167, 157, 255)
+PIERRE_FONCE = (150, 145, 135, 255)
+
+
+def tuile_arbre(i):
+    """Arbre du village : houppier rond sur tronc, posé sur l'herbe (bloquant)."""
+    t = tuile_herbe(i + 700)
+    rect(t, 10, 16, 4, 6, BOIS)                     # tronc
+    rect(t, 10, 16, 1, 6, BOIS_SOMBRE)
+    rect(t, 13, 16, 1, 6, BOIS_SOMBRE)
+    for yy in range(1, 15):                          # houppier elliptique
+        demi = int(((yy - 1) * (15 - yy) * 30) ** 0.5 / 1.15)
+        for xx in range(12 - demi, 12 + demi + 1):
+            px(t, xx, yy, (52, 128, 64, 255))
+    for yy in range(2, 8):                           # lumière en haut-gauche
+        demi = int(((yy - 1) * (9 - yy) * 16) ** 0.5 / 1.5)
+        for xx in range(max(12 - demi, 2), 12):
+            px(t, xx, yy, (84, 160, 92, 255))
+    for xx in range(4, 20, 3):                       # boules de feuillage
+        disque(t, xx, 12 if xx % 2 else 9, 1, (44, 112, 56, 255))
+    rect(t, 4, 14, 16, 2, (44, 112, 56, 255))        # base du houppier
+    rect(t, 8, 21, 8, 1, BRUN_SOMBRE)                # ombre au sol
+    return t
+
+
+def tuile_toit(i, bord):
+    """Toit de maison ; bord = 'g', 'm' ou 'd' (bord gauche, milieu, bord droit)."""
+    t = tuile_vierge(TOIT)
+    for y in range(TS):
+        dec = (y % 6) // 3                           # rangées de tuiles
+        for x in range(TS):
+            if y % 6 == 0:
+                px(t, x, y, TOIT_SOMBRE)
+            elif (x + dec * 3) % 6 == 0:
+                px(t, x, y, TOIT_SOMBRE)
+            elif y % 6 == 2:
+                px(t, x, y, TOIT_CLAIR)
+    rect(t, 0, TS - 3, TS, 3, TOIT_SOMBRE)           # gouttière
+    rect(t, 0, TS - 4, TS, 1, TOIT_SOMBRE)
+    if bord == "g":
+        rect(t, 0, 0, 1, TS, TOIT_SOMBRE)
+        for y in range(TS):
+            px(t, 1, y, TOIT_SOMBRE if y % 6 else TOIT_SOMBRE)
+    elif bord == "d":
+        rect(t, TS - 1, 0, 1, TS, TOIT_SOMBRE)
+        for y in range(TS):
+            px(t, TS - 2, y, TOIT_SOMBRE)
+    return t
+
+
+def tuile_mur(i, fen_gauche):
+    """Mur de maison avec fenêtre ; fen_gauche : True = fenêtre à gauche."""
+    t = tuile_vierge(MUR)
+    for y in range(0, TS, 4):                        # joints de briques
+        rect(t, 0, y, TS, 1, MUR_SOMBRE)
+    for y in range(0, TS, 4):
+        dec = 4 if (y // 4) % 2 else 0
+        for x in range(dec, TS, 8):
+            rect(t, x, y, 1, 4, MUR_SOMBRE)
+    rect(t, 0, 0, TS, 1, MUR_FONCE)                 # linteau haut
+    fx = 3 if fen_gauche else 13
+    rect(t, fx, 5, 8, 10, BOIS_SOMBRE)              # fenêtre
+    rect(t, fx + 1, 6, 6, 8, (168, 216, 235, 255))
+    rect(t, fx + 1, 10, 6, 1, BOIS_SOMBRE)          # croisillon
+    rect(t, fx + 3, 6, 1, 8, BOIS_SOMBRE)
+    px(t, fx + 2, 7, BLANC)                         # reflet
+    rect(t, 0, TS - 1, TS, 1, MUR_FONCE)            # plinthe
+    return t
+
+
+def tuile_porte(i):
+    """Porte de maison : mur + porte en bois avec poignée."""
+    t = tuile_vierge(MUR)
+    for y in range(0, TS, 4):
+        rect(t, 0, y, TS, 1, MUR_SOMBRE)
+    rect(t, 0, 0, TS, 1, MUR_FONCE)
+    rect(t, 5, 3, 14, 21, BOIS_SOMBRE)               # encadrement
+    rect(t, 6, 4, 12, 19, BOIS)
+    rect(t, 7, 5, 10, 18, (142, 98, 62, 255))
+    for x in range(8, 17, 3):                        # lattes
+        rect(t, x, 5, 1, 18, BOIS_SOMBRE)
+    disque(t, 15, 14, 1, (240, 208, 110, 255))       # poignée dorée
+    px(t, 15, 13, BLANC)
+    rect(t, 5, 3, 14, 1, (60, 40, 24, 255))          # seuil
+    return t
+
+
+def tuile_cloture(i):
+    """Clôture en bois sur l'herbe (bloquante)."""
+    t = tuile_herbe(i + 800)
+    for y in (8, 14):                                # deux lattes horizontales
+        rect(t, 0, y, TS, 3, BOIS)
+        rect(t, 0, y, TS, 1, (142, 98, 62, 255))
+    for x in (2, 11, 20):                            # piquets
+        rect(t, x, 4, 3, 15, BOIS)
+        rect(t, x, 4, 1, 15, (142, 98, 62, 255))
+        rect(t, x + 2, 4, 1, 15, BOIS_SOMBRE)
+        px(t, x, 3, BOIS)                            # pointe
+        px(t, x + 1, 3, BOIS)
+        px(t, x + 2, 3, BOIS)
+    return t
+
+
+def tuile_puits(i):
+    """Puits de la place du village : margelle de pierre + toit (bloquant)."""
+    t = tuile_herbe(i + 900)
+    disque(t, 12, 14, 8, PIERRE_SOMBRE)              # margelle
+    disque(t, 12, 14, 6, PIERRE)
+    disque(t, 12, 14, 4, (62, 74, 96, 255))          # trou d'eau sombre
+    disque(t, 12, 14, 3, (74, 144, 217, 255))        # eau
+    px(t, 10, 12, EAU_CLAIR)
+    for a in range(0, 12):                           # pierres de la margelle
+        px(t, 12 + int(7.5 * __import__("math").cos(a * 3.14159 / 6)),
+           14 + int(7.5 * __import__("math").sin(a * 3.14159 / 6)), PIERRE_FONCE)
+    rect(t, 4, 1, 2, 10, BOIS_SOMBRE)                # montants
+    rect(t, 18, 1, 2, 10, BOIS_SOMBRE)
+    rect(t, 2, 1, 20, 3, TOIT_SOMBRE)                 # petit toit
+    rect(t, 2, 1, 20, 1, TOIT)
+    rect(t, 8, 3, 2, 3, BOIS)                        # traverse + seau
+    disque(t, 9, 8, 2, BOIS)
+    return t
+
+
+def tuile_panneau(i):
+    """Panneau indicateur en bois (bloquant)."""
+    t = tuile_herbe(i + 1000)
+    rect(t, 11, 8, 2, 12, BOIS_SOMBRE)               # poteau
+    rect(t, 11, 8, 1, 12, BOIS)
+    rect(t, 4, 3, 16, 6, BOIS)                       # panneau
+    rect(t, 4, 3, 16, 1, (142, 98, 62, 255))
+    rect(t, 4, 8, 16, 1, BOIS_SOMBRE)
+    for x in range(6, 17, 2):                        # lignes de texte fictives
+        rect(t, x, 5, 6 if x == 6 else 4, 1, BOIS_SOMBRE)
+    rect(t, 10, 20, 4, 1, BRUN_SOMBRE)                # ombre au sol
+    return t
+
+
+def tuile_dalle(i):
+    """Dalle de pierre de la place : praticable, joints réguliers."""
+    t = tuile_vierge(PIERRE)
+    g = graine(i)
+    for y in range(TS):
+        for x in range(TS):
+            if x % 12 == 0 or y % 12 == 0:
+                px(t, x, y, PIERRE_FONCE)
+            elif x % 12 == 1 or y % 12 == 1:
+                px(t, x, y, PIERRE_SOMBRE)
+    rect(t, 12, 0, 1, TS, PIERRE_SOMBRE)             # joint vertical décalé
+    rect(t, 12, 0, 1, 5, PIERRE_FONCE)
+    for _ in range(10):                              # grain
+        px(t, int(g.__next__() * TS), int(g.__next__() * TS), PIERRE_SOMBRE)
+    return t
+
+
 # ---------- assemblage ----------
 def indice(col, row):
     return row * N + col
@@ -217,6 +381,18 @@ def main():
     for idx, (cote, dec) in [(238, ("N", 1)), (429, ("S", 2)), (430, ("O", 1)),
                              (477, ("E", 2)), (478, ("N", 3))]:
         grille[idx // N][idx % N] = tuile_rive(cote, 5000 + idx, decal=dec)
+
+    # village (itération 2) : rangée 16, indices 384-394
+    grille[384 // N][384 % N] = tuile_arbre(384)
+    for v, idx in enumerate([385, 386, 387]):
+        grille[idx // N][idx % N] = tuile_toit(6000 + idx, ["g", "m", "d"][v])
+    grille[388 // N][388 % N] = tuile_mur(6000 + 388, True)
+    grille[389 // N][389 % N] = tuile_porte(389)
+    grille[390 // N][390 % N] = tuile_mur(6000 + 390, False)
+    grille[391 // N][391 % N] = tuile_cloture(391)
+    grille[392 // N][392 % N] = tuile_puits(392)
+    grille[393 // N][393 % N] = tuile_panneau(393)
+    grille[394 // N][394 % N] = tuile_dalle(394)
 
     # aplatissement en 576×576
     sortie = [[HERBE_FOND] * 576 for _ in range(576)]

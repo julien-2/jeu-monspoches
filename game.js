@@ -1,10 +1,21 @@
-/* game.js — MonsPoches itération 1 : scènes Phaser 4 (Monde multi-zones + Combat QCM),
-   HUD, collection, paramètres (zoom, thèmes, son, zones, sauvegarde), sons WebAudio de synthèse. */
+/* game.js — MonsPoches itération 2 : scènes Phaser 4 (Monde multi-zones + Combat QCM),
+   HUD, collection, paramètres, sons WebAudio de synthèse.
+   Nouveautés itération 2 : Bourg des Coccinelles avec PNJ et dialogues (Entrée pour parler),
+   compagnon MonsPoche qui suit le héros, boutique de tenues chez la coiffeuse. */
 (function () {
   "use strict";
   var L = window.GameLogic, ZC = window.ZonesCore, U = window.ASSET_URLS;
   var TS = 24;                                   // taille d'une tuile (px)
   var SAVE = L.chargeSave();
+
+  /* tenues du héros : index 0 = tenue de dresseur (heros), 1-6 = tenues de la boutique */
+  var TENUES = (window.PERSONNAGES || []).filter(function (p) {
+    return p.cle === "heros" || /^tenue-\d$/.test(p.cle);
+  }).map(function (p) {
+    var n = p.cle === "heros" ? 0 : parseInt(p.cle.slice(6), 10);
+    return { n: n, cle: p.cle, nom: p.nom };
+  }).sort(function (a, b) { return a.n - b.n; });
+  function cleTenue(n) { var t = TENUES[n]; return t ? t.cle : "heros"; }
 
   function $(id) { return document.getElementById(id); }
 
@@ -152,6 +163,13 @@
         L.ecritSave(SAVE);
         pz.value = String(SAVE.options.zoom);
         ps.checked = !!SAVE.options.son;
+        var nouvelleTenue = Math.max(0, Math.min(TENUES.length - 1, SAVE.options.tenue || 0));
+        if (sc.tenue !== nouvelleTenue) {
+          sc.tenue = nouvelleTenue;
+          sc.joueur.setTexture(cleTenue(nouvelleTenue) + "-Idle-" + sc.dir);
+          sc.joueur.play("T" + nouvelleTenue + "-arret-" + sc.dir);
+        }
+        sc.spawnCompagnon();
         majThemes(); majHUD(); majStats();
         toast("Sauvegarde importée !");
       } catch (e) {
@@ -204,9 +222,89 @@
     if (!c.hidden) { majCollection(); son("clic"); }
   }
   function echap() {
-    if (!$("parametres").hidden) $("parametres").hidden = true;      // ferme le panneau ouvert…
+    if (!$("boutique").hidden) $("boutique").hidden = true;          // ferme la boutique…
+    else if (!$("dialogue").hidden) { $("dialogue").hidden = true; if (SCENE_MOUVEMENT) SCENE_MOUVEMENT.dialoguePnj = null; }
+    else if (!$("parametres").hidden) $("parametres").hidden = true; // …le panneau ouvert…
     else if (!$("collection").hidden) $("collection").hidden = true;
     else ouvreParametres();                                          // …ou ouvre les paramètres
+  }
+
+  /* ================= PNJ : dialogues (itération 2) ================= */
+  var SCENE_MOUVEMENT = null;      // la scène Monde active (pour Échap et le clavier)
+
+  function tenterParler(sc) {
+    if (!sc) return;
+    if (!$("dialogue").hidden || !$("boutique").hidden || !$("collection").hidden || !$("parametres").hidden) return;
+    var d = sc.dir;
+    var dx = (d === "Left" ? -1 : d === "Right" ? 1 : 0);
+    var dy = (d === "Up" ? -1 : d === "Down" ? 1 : 0);
+    var p = L.pnjAt(sc.zone, sc.px + dx, sc.py + dy);
+    if (p) ouvreDialogue(sc, p);
+  }
+
+  function ouvreDialogue(sc, p) {
+    /* le PNJ se tourne vers le héros */
+    var vers = { Up: "Down", Down: "Up", Left: "Right", Right: "Left" }[sc.dir] || "Down";
+    (sc.spritesPnj || []).forEach(function (s) {
+      if (s._pnj === p) s.setTexture("pnj-" + p.personnage + "-Idle-" + vers, 0);
+    });
+    sc.dialoguePnj = { pnj: p, i: 0 };
+    $("dialogue-nom").textContent = p.nom;
+    $("dialogue-portrait").src = U["pnj-" + p.personnage + "-portrait"];
+    afficheReplique(sc);
+    $("dialogue").hidden = false;
+    son("clic");
+  }
+
+  function afficheReplique(sc) {
+    var dd = sc.dialoguePnj;
+    $("dialogue-texte").textContent = dd.pnj.repliques[dd.i];
+    var derniere = (dd.i >= dd.pnj.repliques.length - 1);
+    $("dialogue-continuer").textContent = derniere
+      ? (dd.pnj.action === "boutique" ? "Voir les tenues 👗 ▶" : "Au revoir ▶")
+      : "Continuer ▶";
+  }
+
+  function avanceDialogue(sc) {
+    var dd = sc.dialoguePnj;
+    if (!dd) { $("dialogue").hidden = true; return; }
+    dd.i++;
+    if (dd.i < dd.pnj.repliques.length) { afficheReplique(sc); return; }
+    $("dialogue").hidden = true;
+    var p = dd.pnj;
+    sc.dialoguePnj = null;
+    if (p.action === "boutique") ouvreBoutique(sc);
+  }
+
+  /* ================= boutique de tenues (itération 2) ================= */
+  function ouvreBoutique(sc) {
+    construitBoutique(sc);
+    $("boutique").hidden = false;
+    son("clic");
+  }
+
+  function construitBoutique(sc) {
+    var liste = $("boutique-liste");
+    liste.innerHTML = "";
+    TENUES.forEach(function (t) {
+      var b = document.createElement("button");
+      b.className = "bout-carte" + ((SAVE.options.tenue || 0) === t.n ? " portee" : "");
+      b.innerHTML = '<img src="' + U[t.cle + "-portrait"] + '" alt="">' +
+        '<span class="bout-nom">' + t.nom + "</span>" +
+        '<span class="bout-etat">' + ((SAVE.options.tenue || 0) === t.n ? "✓ portée" : "essayer") + "</span>";
+      b.onclick = function () {
+        if ((SAVE.options.tenue || 0) === t.n) return;
+        SAVE.options.tenue = t.n;
+        L.ecritSave(SAVE);
+        sc.tenue = t.n;
+        sc.joueur.setTexture(cleTenue(t.n) + "-Idle-" + sc.dir);
+        sc.joueur.play("T" + t.n + "-arret-" + sc.dir);
+        construitBoutique(sc);                     // rafraîchit les états des cartes
+        son("capture");
+        toast("Tenue « " + t.nom + " » enfilée ! 👕");
+      };
+      liste.appendChild(b);
+    });
   }
 
   /* ================= scène Monde ================= */
@@ -217,9 +315,14 @@
     preload: function () {
       var sc = this;
       this.load.image("meadow", U["meadow"]);
-      ["Down", "Up", "Left", "Right"].forEach(function (d) {
-        sc.load.spritesheet("heros-Idle-" + d, U["heros-Idle-" + d], { frameWidth: TS, frameHeight: 48 });
-        sc.load.spritesheet("heros-Walk-" + d, U["heros-Walk-" + d], { frameWidth: TS, frameHeight: 48 });
+      window.PERSONNAGES.forEach(function (p) {
+        ["Idle", "Walk"].forEach(function (a) {
+          ["Down", "Up", "Left", "Right"].forEach(function (d) {
+            sc.load.spritesheet(p.cle + "-" + a + "-" + d, U[p.cle + "-" + a + "-" + d],
+              { frameWidth: TS, frameHeight: 48 });
+          });
+        });
+        sc.load.image(p.cle + "-portrait", U[p.cle + "-portrait"]);
       });
       window.MONSTRES_CFG.forEach(function (m) {
         sc.load.spritesheet("mp-" + m.id + "-idle", U["mp-" + m.id + "-idle"], { frameWidth: m.fw, frameHeight: m.fh });
@@ -232,6 +335,9 @@
     create: function () {
       var sc = this;
       SAVE = L.chargeSave();
+      this.tenue = Math.max(0, Math.min(TENUES.length - 1, SAVE.options.tenue || 0));
+      SCENE_MOUVEMENT = this;
+      this.dialoguePnj = null;
 
       /* zone de départ : la position sauvegardée si elle existe encore, sinon la prairie */
       this.zoneId = (SAVE.position && window.ZONES[SAVE.position.zone]) ? SAVE.position.zone : "prairie";
@@ -242,26 +348,30 @@
       this.bouge = false;
       this.dir = "Down";
 
-      /* animations du héros (une seule fois) */
-      if (!this.anims.exists("arret-Down")) {
-        ["Down", "Up", "Left", "Right"].forEach(function (d) {
-          sc.anims.create({
-            key: "arret-" + d, repeat: -1,
-            frames: [0, 1].map(function (f) { return { key: "heros-Idle-" + d, frame: f, duration: 420 }; })
-          });
-          sc.anims.create({
-            key: "marche-" + d, repeat: -1,
-            frames: [0, 1, 2, 3].map(function (f) { return { key: "heros-Walk-" + d, frame: f, duration: 140 }; })
+      /* animations de toutes les tenues (une seule fois) */
+      if (!this.anims.exists("T0-arret-Down")) {
+        TENUES.forEach(function (t) {
+          ["Down", "Up", "Left", "Right"].forEach(function (d) {
+            sc.anims.create({
+              key: "T" + t.n + "-arret-" + d, repeat: -1,
+              frames: [0, 1].map(function (f) { return { key: t.cle + "-Idle-" + d, frame: f, duration: 420 }; })
+            });
+            sc.anims.create({
+              key: "T" + t.n + "-marche-" + d, repeat: -1,
+              frames: [0, 1, 2, 3].map(function (f) { return { key: t.cle + "-Walk-" + d, frame: f, duration: 140 }; })
+            });
           });
         });
       }
 
-      /* carte + héros */
+      /* carte + PNJ + héros + compagnon */
       this.carte = [];
       this.construitCarte();
-      this.joueur = this.add.sprite(this.px * TS + TS / 2, this.py * TS + TS, "heros-Idle-Down").setOrigin(0.5, 1);
+      this.construitPnj();
+      this.joueur = this.add.sprite(this.px * TS + TS / 2, this.py * TS + TS, cleTenue(this.tenue) + "-Idle-Down").setOrigin(0.5, 1);
       this.joueur.setDepth(10);
-      this.joueur.play("arret-Down");
+      this.joueur.play("T" + this.tenue + "-arret-Down");
+      this.spawnCompagnon();
 
       /* caméra */
       var cam = this.cameras.main;
@@ -275,9 +385,12 @@
       this.input.keyboard.on("keydown-C", ouvreCollection);
       this.input.keyboard.on("keydown-P", ouvreParametres);
       this.input.keyboard.on("keydown-ESC", echap);
+      this.input.keyboard.on("keydown-SPACE", function () { tenterParler(sc); });
+      this.input.keyboard.on("keydown-ENTER", function () { tenterParler(sc); });
+      $("dialogue-continuer").onclick = function () { avanceDialogue(sc); };
 
-      /* retour de combat : un pas de grâce */
-      this.events.on("wake", function () { sc.grace = L.GRACE_PAS; majHUD(); });
+      /* retour de combat : un pas de grâce (et le compagnon apparaît dès la 1re capture) */
+      this.events.on("wake", function () { sc.grace = L.GRACE_PAS; majHUD(); sc.spawnCompagnon(); });
 
       /* interface */
       brancheParametres(this);
@@ -300,6 +413,73 @@
       this.cameras.main.setBounds(0, 0, this.zone.w * TS, this.zone.h * TS);
     },
 
+    /* affiche les PNJ de la zone courante (village, itération 2) */
+    construitPnj: function () {
+      var sc = this;
+      (this.spritesPnj || []).forEach(function (s) { s.destroy(); });
+      this.spritesPnj = [];
+      (this.zone.pnj || []).forEach(function (p) {
+        var s = sc.add.sprite(p.x * TS + TS / 2, p.y * TS + TS,
+          "pnj-" + p.personnage + "-Idle-" + (p.dir || "Down"), 0).setOrigin(0.5, 1);
+        s.setDepth(9);
+        s._pnj = p;
+        sc.spritesPnj.push(s);
+      });
+    },
+
+    /* le compagnon (premier MonsPoche capturé) suit le héros */
+    spawnCompagnon: function () {
+      var sc = this;
+      if (this.compagnon) { this.compagnon.destroy(); this.compagnon = null; }
+      this.compagnonPos = null;
+      var c = SAVE.compagnon;
+      if (!c) return;
+      var cfg = null;
+      window.MONSTRES_CFG.forEach(function (m) { if (m.id === c.id) cfg = m; });
+      if (!cfg) return;
+      if (!this.anims.exists("cmp-" + cfg.id)) {
+        this.anims.create({
+          key: "cmp-" + cfg.id, repeat: -1,
+          frames: cfg.durs.map(function (dur, i) {
+            return { key: "mp-" + cfg.id + "-idle", frame: i, duration: dur * 1000 / 60 };
+          })
+        });
+      }
+      /* une tuile libre à côté du héros (on privilégie celle du dessous) */
+      var candidats = [[this.px, this.py + 1], [this.px, this.py - 1],
+                       [this.px - 1, this.py], [this.px + 1, this.py]];
+      var cx = null, cy = null;
+      for (var i = 0; i < candidats.length; i++) {
+        var x = candidats[i][0], y = candidats[i][1];
+        if (L.marchable(x, y, this.zone) && !L.pnjAt(this.zone, x, y)) { cx = x; cy = y; break; }
+      }
+      if (cx === null) return;                       // pas de place : il réapparaîtra au prochain pas
+      this.compagnonPos = { x: cx, y: cy };
+      this.compagnon = this.add.sprite(cx * TS + TS / 2, cy * TS + TS, "mp-" + cfg.id + "-idle", 0).setOrigin(0.5, 1);
+      this.compagnon.setDepth(9);
+      this.compagnon.setScale(0.8);                  // discret derrière le héros
+      this.compagnon.play("cmp-" + cfg.id);
+    },
+
+    /* le compagnon prend la place que le héros quitte */
+    suitCompagnon: function (x, y) {
+      if (!SAVE.compagnon || L.pnjAt(this.zone, x, y)) {
+        if (this.compagnon) { this.compagnonPos = null; this.compagnon.destroy(); this.compagnon = null; }
+        return;
+      }
+      if (!this.compagnon) { this.spawnCompagnon(); return; }
+      if (this.compagnonPos && this.compagnonPos.x === x && this.compagnonPos.y === y) return;
+      var sc = this;
+      this.compagnonPos = { x: x, y: y };
+      var bloquer = !L.marchable(x, y, this.zone);
+      this.tweens.add({
+        targets: this.compagnon,
+        x: x * TS + TS / 2, y: bloquer ? this.compagnon.y : y * TS + TS,
+        duration: 140,
+        onComplete: function () { if (bloquer) sc.spawnCompagnon(); }
+      });
+    },
+
     /* charge une zone (import, lien, retour prairie) */
     chargerZone: function (id, x, y) {
       var z = window.ZONES[id];
@@ -310,8 +490,11 @@
       this.py = (y === undefined) ? z.depart.y : y;
       this.grace = L.GRACE_PAS;
       this.construitCarte();
+      this.construitPnj();
       this.joueur.setPosition(this.px * TS + TS / 2, this.py * TS + TS);
-      this.joueur.play("arret-Down");
+      this.joueur.setTexture(cleTenue(this.tenue) + "-Idle-Down");
+      this.joueur.play("T" + this.tenue + "-arret-Down");
+      this.spawnCompagnon();
       SAVE.position = { zone: id, x: this.px, y: this.py };
       L.ecritSave(SAVE);
       toast("📍 " + z.nom);
@@ -319,7 +502,8 @@
 
     update: function () {
       /* les panneaux bloquent la marche (et le panneau QCM appartient au Combat) */
-      if (!$("collection").hidden || !$("parametres").hidden || !$("qcm").hidden) return;
+      if (!$("collection").hidden || !$("parametres").hidden || !$("qcm").hidden ||
+          !$("dialogue").hidden || !$("boutique").hidden) return;
       var d = null;
       if (this.cursors.up.isDown) d = "Up";
       else if (this.cursors.down.isDown) d = "Down";
@@ -330,8 +514,9 @@
       else if (this.keys.Q.isDown || this.keys.A.isDown) d = "Left";
       else if (this.keys.D.isDown) d = "Right";
       if (d) this.tryMove(d);
-      else if (this.joueur.anims.currentAnim && this.joueur.anims.currentAnim.key !== "arret-" + this.dir) {
-        this.joueur.play("arret-" + this.dir);
+      else if (this.joueur.anims.currentAnim &&
+               this.joueur.anims.currentAnim.key !== "T" + this.tenue + "-arret-" + this.dir) {
+        this.joueur.play("T" + this.tenue + "-arret-" + this.dir);
       }
     },
 
@@ -341,20 +526,23 @@
       this.dir = d;
       var nx = this.px + (d === "Left" ? -1 : d === "Right" ? 1 : 0);
       var ny = this.py + (d === "Up" ? -1 : d === "Down" ? 1 : 0);
-      if (!L.marchable(nx, ny, this.zone)) {          // buisson, eau : on se cogne, on ne bouge pas
-        this.joueur.play("arret-" + d);
+      this.joueur.play("T" + this.tenue + "-arret-" + d);
+      var pnj = L.pnjAt(this.zone, nx, ny);
+      if (pnj) { ouvreDialogue(this, pnj); return; }  // on se cogne au PNJ : il parle !
+      if (!L.marchable(nx, ny, this.zone)) {          // buisson, eau, maison : on ne bouge pas
         return;
       }
       this.bouge = true;
-      this.joueur.play("marche-" + d);
+      this.joueur.play("T" + this.tenue + "-marche-" + d);
       this.tweens.add({
         targets: this.joueur,
         x: nx * TS + TS / 2, y: ny * TS + TS,
         duration: 140,
         onComplete: function () {
+          sc.suitCompagnon(sc.px, sc.py);             // le compagnon prend l'ancienne tuile
           sc.px = nx; sc.py = ny;
           sc.bouge = false;
-          sc.joueur.play("arret-" + d);
+          sc.joueur.play("T" + sc.tenue + "-arret-" + d);
           sc.arrivee();
         }
       });

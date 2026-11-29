@@ -58,10 +58,16 @@
       <button class="outil" id="btn-eau" data-outil="eau">💧 Eau</button>
       <button class="outil" id="btn-sable" data-outil="sable">🏖️ Sable</button>
       <button class="outil" id="btn-buisson" data-outil="buisson">🌳 Buisson</button>
+      <button class="outil" id="btn-arbre" data-outil="arbre">🌲 Arbre</button>
+      <button class="outil" id="btn-dalle" data-outil="dalle">⬜ Dalle</button>
+      <button class="outil" id="btn-cloture" data-outil="cloture">🚧 Clôture</button>
+      <button class="outil" id="btn-panneau" data-outil="panneau">🪧 Panneau</button>
+      <button class="outil" id="btn-puits" data-outil="puits">⛲ Puits</button>
       <button class="outil" id="btn-gomme" data-outil="gomme">🧽 Gomme</button>
     </div>
     <h2 style="margin-top:10px">🎯 Outils spéciaux</h2>
     <div class="outils">
+      <button class="outil" id="btn-maison" data-outil="maison">🏠 Maison (3×2)</button>
       <button class="outil" id="btn-lien" data-outil="lien">🚪 Lien</button>
       <button class="outil" id="btn-depart" data-outil="depart">🚩 Départ</button>
     </div>
@@ -191,6 +197,12 @@
     else if (outil === "buisson") zone.tuiles[y][x] = T.BUISSON;
     else if (outil === "sable") zone.tuiles[y][x] = T.SABLE;
     else if (outil === "eau") { zone.tuiles[y][x] = T.EAU[0]; recalcRives(); }
+    else if (outil === "arbre") zone.tuiles[y][x] = T.ARBRE;
+    else if (outil === "dalle") zone.tuiles[y][x] = T.DALLE;
+    else if (outil === "cloture") zone.tuiles[y][x] = T.CLOTURE;
+    else if (outil === "panneau") zone.tuiles[y][x] = T.PANNEAU;
+    else if (outil === "puits") zone.tuiles[y][x] = T.PUITS;
+    else if (outil === "maison") poseMaison(x, y);
   }
 
   /* ---------- liens et départ ---------- */
@@ -208,6 +220,13 @@
     return null;
   }
   function poseDepart(x, y) { zone.depart = { x: x, y: y }; }
+
+  /* maison 3×2 : toits (g, m, d) puis mur, porte, mur — déborde à droite ? on clampe */
+  function poseMaison(x, y) {
+    var x0 = Math.min(x, zone.w - 3), y0 = Math.min(y, zone.h - 2);
+    zone.tuiles[y0][x0] = T.TOITS[0]; zone.tuiles[y0][x0 + 1] = T.TOITS[1]; zone.tuiles[y0][x0 + 2] = T.TOITS[2];
+    zone.tuiles[y0 + 1][x0] = T.MURS[0]; zone.tuiles[y0 + 1][x0 + 1] = T.PORTE; zone.tuiles[y0 + 1][x0 + 2] = T.MURS[1];
+  }
 
   function ouvrePanneauLien(x, y) {
     lienEnCours = { x: x, y: y };

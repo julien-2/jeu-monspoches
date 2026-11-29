@@ -78,7 +78,7 @@ test("prairie : dimensions, départ, taux, monstres", function () {
   eq(PRAIRIE.depart, { x: 10, y: 8 });
   assert.strictEqual(PRAIRIE.tauxRencontre, 0.12);
   assert.strictEqual(PRAIRIE.monstres.length, 11);
-  assert.strictEqual(PRAIRIE.liens.length, 0);
+  assert.strictEqual(PRAIRIE.liens.length, 1, "un lien : vers le bourg");
   assert.strictEqual(PRAIRIE.format, "zones-monspoches/v1");
 });
 test("prairie : grille complète 20×15 d'entiers 0-575", function () {
@@ -390,7 +390,8 @@ test("chargeSave vierge puis round-trip complet", function () {
   eq(s.captures, [], "captures vierges");
   eq(s.vus, [], "questions vues vierges");
   assert.strictEqual(s.position, null);
-  eq(s.options, { zoom: 2, domaines: null, son: true, volume: 60 });
+  eq(s.options, { zoom: 2, domaines: null, son: true, volume: 60, tenue: 0 });
+  assert.strictEqual(s.compagnon, null, "pas de compagnon dans une sauvegarde vierge");
   s.captures.push({ id: "m01", nom: "Bourgeon", brillant: true, jour: "2026-11-29" });
   s.position = { zone: "prairie", x: 10, y: 6 };
   s.options.zoom = 3; s.options.domaines = ["nombres-et-calculs"]; s.options.volume = 40;
@@ -420,6 +421,120 @@ test("effaceSave", function () {
   assert.ok(!(L.CLE_SAVE in STORE), "sauvegarde effacée");
 });
 
+/* ================= 9 bis. village, PNJ et compagnon (itération 2) ================= */
+test("tuiles du village : bloquantes sauf la dalle", function () {
+  [T.ARBRE].concat(T.TOITS).concat(T.MURS)
+    .concat([T.PORTE, T.CLOTURE, T.PUITS, T.PANNEAU]).forEach(function (t) {
+    assert.ok(ZC.estBloquant(t), "tuile " + t + " bloquante");
+  });
+  assert.ok(!ZC.estBloquant(T.DALLE), "la dalle est praticable");
+  eq(T.ARBRE, 384, "index de la tuile arbre"); eq(T.DALLE, 394, "index de la tuile dalle");
+  eq(T.TOITS, [385, 386, 387], "toits g/m/d"); eq(T.MURS, [388, 390], "murs g/d");
+});
+test("validerZone accepte le Bourg et ses 7 PNJ", function () {
+  var b = ZC.validerZone(ctx.ZONES.bourg);
+  assert.strictEqual(b.id, "bourg");
+  assert.strictEqual(b.nom, "Bourg des Coccinelles");
+  assert.strictEqual(b.pnj.length, 7, "7 PNJ dans le bourg");
+  assert.strictEqual(b.tauxRencontre, 0, "aucune rencontre dans le bourg");
+  assert.strictEqual(b.monstres.length, 0);
+  var noms = b.pnj.map(function (p) { return p.personnage; }).sort().join(",");
+  eq(noms, "coiffeuse,enfant,facteur,maire,marchand,marchande,sportive", "les 7 personnages prévus");
+});
+test("prairie : sortie vers le bourg au nord", function () {
+  var p = ZC.validerZone(PRAIRIE);
+  assert.strictEqual(p.liens.length, 1);
+  var l = L.lienAt(p, 10, 1);
+  eq(l, { x: 10, y: 1, zone: "bourg", xArrivee: 10, yArrivee: 12 }, "lien prairie→bourg");
+  var b = ZC.validerZone(ctx.ZONES.bourg);
+  var l2 = b.liens.filter(function (x) { return x.x === 10 && x.y === 13; })[0];
+  eq(l2, { x: 10, y: 13, zone: "prairie", xArrivee: 10, yArrivee: 2 }, "lien bourg→prairie (aller-retour cohérent)");
+});
+test("pnjAt retrouve un PNJ par position", function () {
+  var b = ZC.validerZone(ctx.ZONES.bourg);
+  var maire = L.pnjAt(b, 6, 4);
+  assert.ok(maire, "PNJ trouvé en (6,4)");
+  assert.strictEqual(maire.personnage, "maire");
+  assert.strictEqual(L.pnjAt(b, 6, 5), null, "personne sur la tuile voisine");
+  assert.strictEqual(L.pnjAt(null, 1, 1), null, "zone absente → null");
+});
+function zoneAvecPnj(pnj) {
+  var v = zoneMinimale();
+  v.pnj = pnj;
+  return v;
+}
+test("validerZone accepte un PNJ bien posé (valeurs par défaut)", function () {
+  var z = ZC.validerZone(zoneAvecPnj([{ personnage: "maire", x: 1, y: 1 }]));
+  assert.strictEqual(z.pnj.length, 1);
+  eq(z.pnj[0], { personnage: "maire", x: 1, y: 1, dir: "Down", nom: "maire",
+                 repliques: [], action: null }, "champs par défaut");
+});
+test("validerZone rejette un personnage inconnu", function () {
+  assert.throws(function () { ZC.validerZone(zoneAvecPnj([{ personnage: "sorcier", x: 1, y: 1 }])); },
+                /personnage inconnu/);
+});
+test("validerZone rejette un PNJ sur tuile bloquante, départ ou lien", function () {
+  var v = zoneAvecPnj([{ personnage: "maire", x: 1, y: 1 }]);
+  v.tuiles[1][1] = T.ARBRE;
+  assert.throws(function () { ZC.validerZone(v); }, /tuile bloquante/);
+  var v2 = zoneAvecPnj([{ personnage: "maire", x: 3, y: 3 }]);
+  assert.throws(function () { ZC.validerZone(v2); }, /point de départ/);
+  var v3 = zoneAvecPnj([{ personnage: "maire", x: 3, y: 3 }]);
+  v3.liens = [{ x: 3, y: 3, zone: "prairie", xArrivee: 10, yArrivee: 2 }];
+  v3.depart = { x: 2, y: 2 };
+  assert.throws(function () { ZC.validerZone(v3); }, /posé sur un lien/);
+});
+test("validerZone rejette deux PNJ sur la même tuile", function () {
+  assert.throws(function () {
+    ZC.validerZone(zoneAvecPnj([{ personnage: "maire", x: 1, y: 1 }, { personnage: "enfant", x: 1, y: 1 }]));
+  }, /même tuile/);
+});
+test("validerZone rejette une action inconnue", function () {
+  assert.throws(function () {
+    ZC.validerZone(zoneAvecPnj([{ personnage: "maire", x: 1, y: 1, action: "magie" }]));
+  }, /action inconnue/);
+});
+test("validerZone normalise dir, tronque nom et répliques, enlève les vides", function () {
+  var long = ""; for (var i = 0; i < 60; i++) long += "bla ";
+  var z = ZC.validerZone(zoneAvecPnj([{
+    personnage: "coiffeuse", x: 1, y: 1, dir: "Nord", nom: long,
+    repliques: ["  Bonjour !  ", "", null, long]
+  }]));
+  assert.strictEqual(z.pnj[0].dir, "Down", "dir inconnue → Down");
+  assert.ok(z.pnj[0].nom.length <= 24, "nom tronqué");
+  assert.strictEqual(z.pnj[0].repliques.length, 2, "répliques vides supprimées");
+  assert.strictEqual(z.pnj[0].repliques[0], "Bonjour !", "réplique trimée");
+  assert.ok(z.pnj[0].repliques[1].length <= 220, "réplique tronquée à 220");
+});
+test("le premier MonsPoche capturé devient compagnon", function () {
+  delete STORE[L.CLE_SAVE];
+  var s = L.chargeSave();
+  L.noteCapture(s, { id: "m07", nom: "Fulgriotte" }, false);
+  eq(s.compagnon, { id: "m07", nom: "Fulgriotte" }, "première capture → compagnon");
+  L.noteCapture(s, { id: "m02", nom: "Pyrillon" }, true);
+  eq(s.compagnon, { id: "m07", nom: "Fulgriotte" }, "le compagnon ne change plus");
+  assert.strictEqual(s.captures.length, 2);
+});
+test("compagnon : round-trip sauvegarde et import", function () {
+  var s = L.chargeSave();
+  s.compagnon = { id: "m03", nom: "Goutelle" };
+  L.ecritSave(s);
+  var lu = L.chargeSave();
+  eq(lu.compagnon, { id: "m03", nom: "Goutelle" }, "round-trip compagnon");
+  var imp = L.importSave(L.exportSave(s));
+  eq(imp.compagnon, { id: "m03", nom: "Goutelle" }, "import conserve le compagnon");
+  var imp2 = L.importSave('{"captures":[],"compagnon":{"id":12,"nom":"x"}}');
+  assert.strictEqual(imp2.compagnon, null, "compagnon mal formé rejeté à l'import");
+});
+test("tenues : défaut, nombre et fusion à l'import", function () {
+  assert.strictEqual(L.NB_TENUES, 7, "tenue 0 + 6 tenues boutique");
+  var imp = L.importSave('{"captures":[],"options":{"tenue":5}}');
+  assert.strictEqual(imp.options.tenue, 5, "tenue importée");
+  assert.strictEqual(imp.options.zoom, 2, "options absentes → défauts");
+  var imp2 = L.importSave('{"captures":[],"options":{"tenue":"3"}}');
+  assert.strictEqual(imp2.options.tenue, 0, "tenue non-entier rejetée → défaut");
+});
+
 /* ================= 10. bilan ================= */
 if (ko > 0) { console.log("\n" + ko + " échec(s) sur " + (ok + ko) + " tests"); process.exit(1); }
 console.log("test-logic.js : " + ok + " assertions OK");
@@ -428,10 +543,10 @@ console.log("test-logic.js : " + ok + " assertions OK");
 if (process.env.BUILD) {
   var rapport = JSON.parse(fs.readFileSync(path.join(RACINE, "build-report.json"), "utf8"));
   eq(rapport.scripts, ["phaser.min.js", "assets.js", "zones-core.js", "map.js",
-                       "monsters-config.js", "qcm-bank.js", "logic.js", "game.js"],
-     "monofichier : les 8 scripts sont inlinés dans l'ordre");
-  var mono = fs.readFileSync(path.join(RACINE, "monspoches-iteration1.html"), "utf8");
+                       "monsters-config.js", "personnages-config.js", "qcm-bank.js", "logic.js", "game.js"],
+     "monofichier : les 9 scripts sont inlinés dans l'ordre");
+  var mono = fs.readFileSync(path.join(RACINE, "monspoches-iteration2.html"), "utf8");
   assert.ok(mono.indexOf("src=\"assets/") < 0, "plus aucune référence à un fichier asset externe");
-  assert.ok((mono.match(/data:image\/png;base64,/g) || []).length >= 75, "assets embarqués en data:URI");
+  assert.ok((mono.match(/data:image\/png;base64,/g) || []).length >= 193, "assets embarqués en data:URI");
   console.log("monofichier vérifié (" + mono.length + " caractères)");
 }

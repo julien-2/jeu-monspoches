@@ -53,7 +53,9 @@ var IDS = ["cadre", "jeu", "hud", "hud-captures", "hud-especes", "astuce", "toas
   "qcm-titre", "qcm-question", "qcm-choix", "qcm-feedback", "qcm-continuer", "collection",
   "collection-liste", "parametres", "par-grille", "par-zoom", "par-themes", "par-son",
   "par-volume", "par-volume-val", "par-zone-json", "par-zone-importer", "par-zone-prairie",
-  "par-stats", "par-export", "par-import", "par-effacer", "par-json"];
+  "par-stats", "par-export", "par-import", "par-effacer", "par-json",
+  "dialogue", "dialogue-portrait", "dialogue-nom", "dialogue-texte", "dialogue-continuer",
+  "boutique", "boutique-liste"];
 var DOC_LISTENERS = [];
 var DOC = {
   _ids: {},
@@ -78,7 +80,7 @@ var DOC = {
 };
 IDS.forEach(function (id) { DOC._ids[id] = nouvelEl(id); });
 /* les panneaux démarrent fermés (comme dans index.html) */
-["qcm", "qcm-feedback", "qcm-continuer", "collection", "parametres"].forEach(function (id) {
+["qcm", "qcm-feedback", "qcm-continuer", "collection", "parametres", "dialogue", "boutique"].forEach(function (id) {
   DOC._ids[id].hidden = true;
 });
 
@@ -241,7 +243,7 @@ function chargeFichier(nom) { chargeCode(nom, fs.readFileSync(path.join(RACINE, 
 
 if (process.env.BUILD) {
   /* monofichier : on exécute les scripts inlinés, sauf phaser.min.js ( incompatible harnais) */
-  var mono = fs.readFileSync(path.join(RACINE, "monspoches-iteration1.html"), "utf8");
+  var mono = fs.readFileSync(path.join(RACINE, "monspoches-iteration2.html"), "utf8");
   var rapport = JSON.parse(fs.readFileSync(path.join(RACINE, "build-report.json"), "utf8"));
   var blocs = [], m, re = /<script>([\s\S]*?)<\/script>/g;
   while ((m = re.exec(mono)) !== null) blocs.push(m[1]);
@@ -251,7 +253,7 @@ if (process.env.BUILD) {
     chargeCode("mono:" + nom, blocs[i]);
   });
 } else {
-  ["assets.js", "zones-core.js", "map.js", "monsters-config.js", "qcm-bank.js", "logic.js", "game.js"]
+  ["assets.js", "zones-core.js", "map.js", "monsters-config.js", "personnages-config.js", "qcm-bank.js", "logic.js", "game.js"]
     .forEach(chargeFichier);
 }
 
@@ -302,7 +304,7 @@ test("4.1 HUD à zéro", function () {
   assertVrai(el("hud-especes").textContent.indexOf("0/11") >= 0, el("hud-especes").textContent);
 });
 test("4.1 panneaux fermés au lancement", function () {
-  ["qcm", "qcm-feedback", "qcm-continuer", "collection", "parametres"].forEach(function (id) {
+  ["qcm", "qcm-feedback", "qcm-continuer", "collection", "parametres", "dialogue", "boutique"].forEach(function (id) {
     assert.strictEqual(el(id).hidden, true, id + " caché");
   });
 });
@@ -329,7 +331,8 @@ test("4.2 les buissons bloquent (bump sans déplacement)", function () {
 });
 test("4.2 retour à l'arrêt : animation d'idle", function () {
   relache();
-  assertVrai(monde.joueur.anims.currentAnim && monde.joueur.anims.currentAnim.key.indexOf("arret-") === 0,
+  assertVrai(monde.joueur.anims.currentAnim &&
+    monde.joueur.anims.currentAnim.key === "T" + monde.tenue + "-arret-" + monde.dir,
     "animation d'arrêt jouée");
 });
 monde.px = 10; monde.py = 8;
@@ -543,15 +546,22 @@ test("4.9 le combat ajoute un écouteur clavier", function () {
   assert.strictEqual(DOC_LISTENERS.length, ecouteursAvant + 1);
 });
 el("qcm-continuer").onclick();
-test("4.9 les touches 1-4 répondent, Entrée valide", function () {
+function toucheBonne() {          // index de la bonne réponse (déterministe : pas de flaky)
+  var q = combat.serie[combat.iQuestion];
+  return q.choix.indexOf(q.reponse);
+}
+function toucheMauvaise() {
+  return (toucheBonne() === 0) ? 1 : 0;
+}
+test("4.9 les touches 1-4 répondent, Entrée valide (1/3 : pas de capture)", function () {
   var h = DOC_LISTENERS[DOC_LISTENERS.length - 1];
-  h({ key: "2", code: "Digit2" });
+  h({ key: String(toucheMauvaise() + 1), code: "Digit" + (toucheMauvaise() + 1) });
   assert.strictEqual(el("qcm-feedback").hidden, false, "réponse donnée au clavier");
   h({ key: "Enter", code: "Enter" });
   assertVrai(el("qcm-titre").textContent.indexOf("Question 2/3") >= 0, "question suivante : " + el("qcm-titre").textContent);
-  h({ key: "1", code: "Digit1" });
+  h({ key: String(toucheBonne() + 1), code: "Digit" + (toucheBonne() + 1) });
   h({ key: "Enter", code: "Enter" });
-  h({ key: "3", code: "Digit3" });
+  h({ key: String(toucheMauvaise() + 1), code: "Digit" + (toucheMauvaise() + 1) });
   h({ key: " ", code: "Space" });
   assertVrai(el("qcm-titre").textContent.indexOf("Score") >= 0, "combat terminé : " + el("qcm-titre").textContent);
 });
@@ -598,6 +608,110 @@ test("4.10 la collection affiche les espèces capturées", function () {
             el("collection-liste").innerHTML.indexOf("Goutelle") >= 0 ||
             el("collection-liste").innerHTML.indexOf("Fulgriotte") >= 0,
     "un nom de capture affiché");
+});
+
+/* ================= 4.11 village : trajet, PNJ, boutique, compagnon ================= */
+["collection", "parametres", "dialogue", "boutique"].forEach(function (id) { el(id).hidden = true; });
+PRAIRIE.tauxRencontre = 0;                  // plus de rencontres forcées pour la suite
+monde.chargerZone("prairie", 10, 8);
+test("4.11 le sentier du nord mène au Bourg des Coccinelles", function () {
+  appuie("Up");                              // (10,8) -> (10,7)
+  appuie("Left"); appuie("Up"); appuie("Up"); appuie("Up"); appuie("Up"); appuie("Up"); appuie("Up");
+  appuie("Right"); appuie("Up");             // contournement du buisson -> (10,1) : lien
+  assert.strictEqual(monde.py, 1, "le héros atteint la sortie nord");
+  videDelais();                              // fondu de changement de zone
+  assert.strictEqual(monde.zoneId, "bourg");
+  assert.strictEqual(monde.px, 10); assert.strictEqual(monde.py, 12);
+  eq(saveLue().position, { zone: "bourg", x: 10, y: 12 }, "position persistée dans le bourg");
+  assert.strictEqual(monde.spritesPnj.length, 7, "les 7 PNJ sont affichés");
+  assertVrai(el("toast").textContent.indexOf("Coccinelles") >= 0, "toast d'arrivée : " + el("toast").textContent);
+});
+/* trajet vers la place : (10,12) -> (8,8), juste sous le Petit Nel */
+appuie("Up"); appuie("Up"); appuie("Up"); appuie("Up");
+appuie("Left"); appuie("Left");
+test("4.11 se cogner à un PNJ ouvre le dialogue (et il bloque le passage)", function () {
+  appuie("Up");                             // (8,8) -> l'enfant est en (8,7)
+  assert.strictEqual(monde.px, 8); assert.strictEqual(monde.py, 8, "le PNJ bloque la marche");
+  assert.strictEqual(el("dialogue").hidden, false, "panneau de dialogue ouvert");
+  assert.strictEqual(el("dialogue-nom").textContent, "Petit Nel");
+  assertVrai(el("dialogue-texte").textContent.indexOf("trois MonsPoches") >= 0,
+    "première réplique : " + el("dialogue-texte").textContent);
+  assertVrai(el("dialogue-portrait").src.indexOf("data:") === 0 || el("dialogue-portrait").src.length > 0,
+    "portrait du PNJ affiché");
+  assert.strictEqual(el("dialogue-continuer").textContent, "Continuer ▶");
+  var spriteEnfant = monde.spritesPnj.filter(function (s) { return s._pnj.personnage === "enfant"; })[0];
+  assert.strictEqual(spriteEnfant._texture, "pnj-enfant-Idle-Down", "le PNJ se tourne vers le héros");
+});
+test("4.11 les répliques cyclent puis le dialogue se ferme", function () {
+  el("dialogue-continuer").onclick();
+  assertVrai(el("dialogue-texte").textContent.indexOf("BRILLANTS") >= 0, "deuxième réplique");
+  assert.strictEqual(el("dialogue-continuer").textContent, "Au revoir ▶");
+  el("dialogue-continuer").onclick();
+  assert.strictEqual(el("dialogue").hidden, true, "dialogue fermé");
+  assert.strictEqual(monde.dialoguePnj, null);
+  assert.strictEqual(el("boutique").hidden, true, "pas de boutique pour cet enfant");
+});
+test("4.11 Entrée ouvre le dialogue face au PNJ, Échap le referme", function () {
+  monde._kb["keydown-SPACE"]();
+  assert.strictEqual(el("dialogue").hidden, false, "Entrée/Espace : parler au PNJ en face");
+  assertVrai(el("dialogue-texte").textContent.indexOf("trois MonsPoches") >= 0, "retour à la 1re réplique");
+  monde._kb["keydown-ESC"]();
+  assert.strictEqual(el("dialogue").hidden, true, "Échap ferme le dialogue");
+  assert.strictEqual(monde.dialoguePnj, null);
+});
+test("4.11 Entrée ne fait rien face à une tuile vide", function () {
+  appuie("Down");                           // (8,8) -> (8,9) : personne en face
+  monde._kb["keydown-ENTER"]();
+  assert.strictEqual(el("dialogue").hidden, true, "aucun dialogue ouvert");
+});
+/* trajet vers la coiffeuse : (8,9) -> (5,11), à droite d'elle */
+appuie("Down"); appuie("Down");
+appuie("Left"); appuie("Left"); appuie("Left");
+test("4.11 la coiffeuse ouvre la boutique de tenues", function () {
+  appuie("Left");                           // (5,11) -> la coiffeuse est en (4,11)
+  assert.strictEqual(el("dialogue").hidden, false);
+  assert.strictEqual(el("dialogue-nom").textContent, "Coiffeuse Rieuse");
+  el("dialogue-continuer").onclick();
+  assert.strictEqual(el("dialogue-continuer").textContent, "Voir les tenues 👗 ▶");
+  el("dialogue-continuer").onclick();
+  assert.strictEqual(el("dialogue").hidden, true, "dialogue terminé");
+  assert.strictEqual(el("boutique").hidden, false, "boutique ouverte");
+  var cartes = el("boutique-liste").children;
+  assert.strictEqual(cartes.length, 7, "7 tenues proposées");
+  assertVrai(cartes[0].classList.contains("portee"), "la tenue de dresseur est portée");
+  assertVrai(!cartes[3].classList.contains("portee"), "la tenue 4 n'est pas portée");
+});
+test("4.11 essayer une tenue l'enregistre et l'applique à chaud", function () {
+  el("boutique-liste").children[3].onclick();
+  assert.strictEqual(saveLue().options.tenue, 3, "tenue sauvegardée");
+  assert.strictEqual(monde.tenue, 3, "tenue appliquée à la scène");
+  assert.strictEqual(monde.joueur._texture, "tenue-3-Idle-Left", "spritesheet de la tenue");
+  assert.strictEqual(monde.joueur.anims.currentAnim.key, "T3-arret-Left", "animation de la tenue");
+  assertVrai(el("boutique-liste").children[3].classList.contains("portee"), "carte rafraîchie : portée");
+  assertVrai(!el("boutique-liste").children[0].classList.contains("portee"), "l'ancienne tenue est retirée");
+  assertVrai(el("toast").textContent.indexOf("enfilée") >= 0, "toast : " + el("toast").textContent);
+});
+test("4.11 Échap ferme la boutique et la marche reprend", function () {
+  monde._kb["keydown-ESC"]();
+  assert.strictEqual(el("boutique").hidden, true, "boutique fermée");
+  appuie("Down");                           // (5,11) -> (5,12)
+  assert.strictEqual(monde.py, 12, "la marche fonctionne à nouveau");
+});
+test("4.11 la tenue choisie survit à une relance", function () {
+  SCENES.Monde.instance = null; SCENES.Monde.active = false;
+  lanceScene("Monde");
+  monde = SCENES.Monde.instance;
+  assert.strictEqual(monde.tenue, 3, "tenue reprise de la sauvegarde");
+  assert.strictEqual(monde.joueur._texture, "tenue-3-Idle-Down", "spritesheet au démarrage");
+});
+test("4.11 le compagnon (premier MonsPoche capté) suit le héros", function () {
+  assert.ok(monde.compagnon, "le compagnon est affiché");
+  assert.ok(monde.compagnonPos, "le compagnon a une tuile");
+  var avant = { x: monde.px, y: monde.py };
+  appuie("Right");                          // (5,12) -> (6,12)
+  eq(monde.compagnonPos, avant, "le compagnon prend l'ancienne tuile du héros");
+  assertVrai(monde.compagnon.anims.currentAnim.key.indexOf("cmp-") === 0,
+    "animation du compagnon : " + monde.compagnon.anims.currentAnim.key);
 });
 
 /* ================= bilan ================= */
