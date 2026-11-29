@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MonsPoches — Éditeur de zones</title>
+<style>
+  :root { --vert: #2f7d32; --fond: #eef6e9; --boite: #ffffff; --encre: #22335c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, sans-serif; background: var(--fond); color: var(--encre); }
+  header { background: var(--vert); color: #fff; padding: 10px 16px; }
+  header h1 { margin: 0; font-size: 1.2em; }
+  header p { margin: 2px 0 0; font-size: 0.85em; opacity: 0.9; }
+  main { display: flex; flex-wrap: wrap; gap: 12px; padding: 12px; }
+  section { background: var(--boite); border-radius: 10px; padding: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  section h2 { margin: 0 0 8px; font-size: 1em; border-bottom: 2px solid var(--fond); padding-bottom: 4px; }
+  #zone-canevas { flex: 1 1 100%; order: -1; overflow: auto; }
+  #canvas { image-rendering: pixelated; background: #78c04a; cursor: crosshair; max-width: 100%; }
+  .outils { display: flex; flex-wrap: wrap; gap: 6px; }
+  .outil { border: 2px solid #ccc; background: #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: .9em; }
+  .outil.actif { border-color: var(--vert); background: #e2f3dd; font-weight: bold; }
+  .boite { display: grid; gap: 6px; min-width: 250px; }
+  .boite label { font-size: .85em; }
+  .boite input, .boite select { padding: 5px; border: 1px solid #bbb; border-radius: 6px; width: 100%; }
+  .rangée { display: flex; gap: 6px; }
+  .rangée > * { flex: 1; }
+  button.action { background: var(--vert); color: #fff; border: 0; border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: .85em; }
+  button.action.gris { background: #6b7280; }
+  button.action.rouge { background: #c0392b; }
+  #monstre-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; max-height: 220px; overflow: auto; }
+  .monstre { display: flex; align-items: center; gap: 6px; font-size: .8em; border: 1px solid #e2e8e0; border-radius: 6px; padding: 3px 5px; }
+  .monstre img { width: 28px; height: 28px; object-fit: contain; }
+  .monstre input[type="number"] { width: 44px; padding: 2px; }
+  #validation-liste { font-size: .8em; max-width: 280px; min-height: 1.2em; }
+  #validation-liste .ok { color: var(--vert); }
+  #export-json { width: 100%; height: 120px; font-family: monospace; font-size: .75em; }
+  #message { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); background: var(--encre); color: #fff; padding: 8px 16px; border-radius: 20px; font-size: .85em; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: 90vw; }
+  #message.visible { opacity: 1; }
+  #biblio-liste { display: flex; flex-direction: column; gap: 4px; min-width: 220px; }
+  .biblio-item { display: flex; gap: 6px; align-items: center; font-size: .85em; }
+  .biblio-item button { flex: 1; text-align: left; }
+  fieldset { border: 0; padding: 0; margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🗺️ Éditeur de zones MonsPoches</h1>
+  <p>Peins ta zone, place herbes hautes, eau et liens, puis exporte le JSON et charge-le dans le jeu (touche P → « Zones »).</p>
+</header>
+<main>
+  <section id="zone-canevas"><canvas id="canvas"></canvas></section>
+
+  <section class="boite">
+    <h2>🖌️ Pinceaux</h2>
+    <div class="outils">
+      <button class="outil" id="btn-herbe" data-outil="herbe">🌿 Herbe</button>
+      <button class="outil" id="btn-herbe-haute" data-outil="herbe-haute">🌾 Herbe haute</button>
+      <button class="outil" id="btn-eau" data-outil="eau">💧 Eau</button>
+      <button class="outil" id="btn-sable" data-outil="sable">🏖️ Sable</button>
+      <button class="outil" id="btn-buisson" data-outil="buisson">🌳 Buisson</button>
+      <button class="outil" id="btn-gomme" data-outil="gomme">🧽 Gomme</button>
+    </div>
+    <h2 style="margin-top:10px">🎯 Outils spéciaux</h2>
+    <div class="outils">
+      <button class="outil" id="btn-lien" data-outil="lien">🚪 Lien</button>
+      <button class="outil" id="btn-depart" data-outil="depart">🚩 Départ</button>
+    </div>
+  </section>
+
+  <section class="boite" id="boite-lien" hidden>
+    <h2>🚪 Lien en <span id="lien-pos"></span></h2>
+    <label>Zone cible (identifiant) <input id="lien-zone" placeholder="prairie"></label>
+    <div class="rangée">
+      <label>x d'arrivée <input id="lien-x" type="number" min="0" value="1"></label>
+      <label>y d'arrivée <input id="lien-y" type="number" min="0" value="1"></label>
+    </div>
+    <div class="rangée">
+      <button class="action" id="lien-valider">Poser le lien</button>
+      <button class="action gris" id="lien-annuler">Annuler</button>
+    </div>
+    <button class="action rouge" id="lien-supprimer">Supprimer ce lien</button>
+  </section>
+
+  <section class="boite">
+    <h2>⚙️ Propriétés de la zone</h2>
+    <label>Identifiant (2-32 : lettres, chiffres, tirets) <input id="zone-id" value="ma-zone"></label>
+    <label>Nom affiché <input id="zone-nom" value="Ma zone"></label>
+    <div class="rangée">
+      <label>Largeur <input id="zone-w" type="number" min="8" max="60" value="20"></label>
+      <label>Hauteur <input id="zone-h" type="number" min="8" max="60" value="15"></label>
+    </div>
+    <div class="rangée">
+      <button class="action" id="btn-redimensionner">Redimensionner</button>
+      <button class="action gris" id="btn-bordure">Bordure de buissons</button>
+    </div>
+    <button class="action gris" id="btn-remplir-herbe">Tout remplir d'herbe</button>
+    <label>Taux de rencontre : <output id="taux-val">12%</output>
+      <input id="zone-taux" type="range" min="0" max="30" value="12"></label>
+  </section>
+
+  <section class="boite">
+    <h2>🐱 Monstres de la zone</h2>
+    <div id="monstre-liste"></div>
+  </section>
+
+  <section class="boite">
+    <h2>✅ Validation</h2>
+    <div id="validation-liste"></div>
+  </section>
+
+  <section class="boite">
+    <h2>📤 Export / Import</h2>
+    <button class="action" id="btn-export">Générer le JSON</button>
+    <textarea id="export-json" placeholder="Le JSON de ta zone apparaîtra ici. Colle aussi ici un JSON à importer."></textarea>
+    <div class="rangée">
+      <button class="action gris" id="btn-copier">Copier</button>
+      <button class="action" id="btn-import">Importer ce JSON</button>
+    </div>
+  </section>
+
+  <section class="boite">
+    <h2>📚 Bibliothèque (ce navigateur)</h2>
+    <div class="rangée">
+      <button class="action" id="btn-sauver-biblio">💾 Sauver</button>
+      <button class="action gris" id="btn-nouvelle">✨ Nouvelle</button>
+    </div>
+    <button class="action gris" id="btn-exemple">Prairie d'exemple</button>
+    <div id="biblio-liste"></div>
+  </section>
+</main>
+<div id="message"></div>
+
+<script>
+/*__ZONES_CORE__*/
+
+/*__MONSTERS_CFG__*/
+
+/*__MAP_JS__*/
+
+/* ================= éditeur de zones (dépend de ZonesCore, MONSTRES_CFG, ZONES) ================= */
+(function () {
+  "use strict";
+  var ZC = window.ZonesCore, T = ZC.TUILES, TS = 24, COLONNES = 24;
+  var PORTRAITS = __PORTRAITS_JSON__;
+  var biblioCle = "monspoches-editeur-zones";
+  var imgTileset = null;
+  if (typeof Image !== "undefined") {
+    imgTileset = new Image();
+    imgTileset.src = "__TILESET_DATAURI__";
+    imgTileset.onload = function () { dessine(); };
+  }
+
+  function $(id) { return document.getElementById(id); }
+  function message(txt) {
+    var m = $("message");
+    m.textContent = txt;
+    m.classList.add("visible");
+    clearTimeout(message._h);
+    message._h = setTimeout(function () { m.classList.remove("visible"); }, 2600);
+  }
+
+  /* ---------- état ---------- */
+  var zone = zoneNeuve(20, 15);
+  var outil = "herbe";
+  var lienEnCours = null;      // {x,y} en attente de validation du panneau
+
+  function bord(x, y, w, h) { return x === 0 || y === 0 || x === w - 1 || y === h - 1; }
+
+  function zoneNeuve(w, h) {
+    var tuiles = [];
+    for (var y = 0; y < h; y++) {
+      var l = [];
+      for (var x = 0; x < w; x++) l.push(bord(x, y, w, h) ? T.BUISSON : ZC.herbeBase(x, y));
+      tuiles.push(l);
+    }
+    return {
+      format: ZC.FORMAT, id: "ma-zone", nom: "Ma zone", w: w, h: h, tuiles: tuiles,
+      tauxRencontre: 0.12, monstres: [], liens: [],
+      depart: { x: Math.floor(w / 2), y: Math.floor(h / 2) }
+    };
+  }
+
+  /* ---------- pinceaux ---------- */
+  function recalcRives() {
+    zone.tuiles = ZC.calculeRives(zone.w, zone.h, zone.tuiles);
+  }
+  function peindre(x, y) {
+    if (x < 0 || y < 0 || x >= zone.w || y >= zone.h) return;
+    if (outil === "herbe" || outil === "gomme") zone.tuiles[y][x] = ZC.herbeBase(x, y);
+    else if (outil === "herbe-haute") zone.tuiles[y][x] = T.HERBE_HAUTE;
+    else if (outil === "buisson") zone.tuiles[y][x] = T.BUISSON;
+    else if (outil === "sable") zone.tuiles[y][x] = T.SABLE;
+    else if (outil === "eau") { zone.tuiles[y][x] = T.EAU[0]; recalcRives(); }
+  }
+
+  /* ---------- liens et départ ---------- */
+  function poseLien(x, y, cible, ax, ay) {
+    supprimeLien(x, y);
+    zone.liens.push({ x: x, y: y, zone: String(cible).trim(), xArrivee: ax, yArrivee: ay });
+  }
+  function supprimeLien(x, y) {
+    zone.liens = zone.liens.filter(function (l) { return !(l.x === x && l.y === y); });
+  }
+  function lienIci(x, y) {
+    for (var i = 0; i < zone.liens.length; i++) {
+      if (zone.liens[i].x === x && zone.liens[i].y === y) return zone.liens[i];
+    }
+    return null;
+  }
+  function poseDepart(x, y) { zone.depart = { x: x, y: y }; }
+
+  function ouvrePanneauLien(x, y) {
+    lienEnCours = { x: x, y: y };
+    $("lien-pos").textContent = "(" + x + ", " + y + ")";
+    var existant = lienIci(x, y);
+    $("lien-zone").value = existant ? existant.zone : "prairie";
+    $("lien-x").value = existant ? existant.xArrivee : 1;
+    $("lien-y").value = existant ? existant.yArrivee : 1;
+    $("boite-lien").hidden = false;
+  }
+  function validePanneauLien() {
+    if (!lienEnCours) return;
+    var cible = $("lien-zone").value.trim();
+    var ax = parseInt($("lien-x").value, 10), ay = parseInt($("lien-y").value, 10);
+    if (!cible || !Number.isInteger(ax) || !Number.isInteger(ay) || ax < 0 || ay < 0) {
+      message("Lien incomplet : zone cible et coordonnées d'arrivée obligatoires.");
+      return;
+    }
+    poseLien(lienEnCours.x, lienEnCours.y, cible, ax, ay);
+    lienEnCours = null;
+    $("boite-lien").hidden = true;
+    message("🚪 Lien posé !");
+    rafraichir();
+  }
+
+  /* ---------- clic sur la grille ---------- */
+  function clic(x, y) {
+    if (outil === "lien") { ouvrePanneauLien(x, y); rafraichir(); return; }
+    if (outil === "depart") { poseDepart(x, y); rafraichir(); return; }
+    peindre(x, y);
+    rafraichir();
+  }
+  function clicSouris(ev) {
+    var c = $("canvas");
+    var rect = c.getBoundingClientRect ? c.getBoundingClientRect() : { left: 0, top: 0 };
+    var cx = (ev.clientX !== undefined ? ev.clientX - rect.left : 0);
+    var cy = (ev.clientY !== undefined ? ev.clientY - rect.top : 0);
+    var x = Math.floor(cx / TS), y = Math.floor(cy / TS);
+    if (x >= 0 && y >= 0 && x < zone.w && y < zone.h) clic(x, y);
+  }
+
+  /* ---------- actions de zone ---------- */
+  function redimensionner(nw, nh) {
+    nw = Math.max(8, Math.min(60, parseInt(nw, 10) || 8));
+    nh = Math.max(8, Math.min(60, parseInt(nh, 10) || 8));
+    var t = [];
+    for (var y = 0; y < nh; y++) {
+      var l = [];
+      for (var x = 0; x < nw; x++) {
+        if (y < zone.h && x < zone.w) l.push(zone.tuiles[y][x]);
+        else l.push(bord(x, y, nw, nh) ? T.BUISSON : ZC.herbeBase(x, y));   // la bordure s'étend
+      }
+      t.push(l);
+    }
+    zone.tuiles = t;
+    zone.w = nw; zone.h = nh;
+    zone.liens = zone.liens.filter(function (l2) { return l2.x < nw && l2.y < nh; });
+    if (zone.depart.x >= nw || zone.depart.y >= nh) zone.depart = { x: Math.floor(nw / 2), y: Math.floor(nh / 2) };
+  }
+  function bordureBuissons() {
+    for (var x = 0; x < zone.w; x++) { zone.tuiles[0][x] = T.BUISSON; zone.tuiles[zone.h - 1][x] = T.BUISSON; }
+    for (var y = 0; y < zone.h; y++) { zone.tuiles[y][0] = T.BUISSON; zone.tuiles[y][zone.w - 1] = T.BUISSON; }
+  }
+  function remplirHerbe() {
+    for (var y = 0; y < zone.h; y++) for (var x = 0; x < zone.w; x++) {
+      if (!ZC.estEauOuRive(zone.tuiles[y][x])) zone.tuiles[y][x] = ZC.herbeBase(x, y);
+    }
+  }
+  function setTaux(pourcent) {
+    zone.tauxRencontre = Math.max(0, Math.min(30, parseInt(pourcent, 10) || 0)) / 100;
+  }
+
+  /* ---------- monstres ---------- */
+  function setMonstre(id, actif, poids) {
+    zone.monstres = zone.monstres.filter(function (m) { return m.id !== id; });
+    if (actif) zone.monstres.push({ id: id, poids: (typeof poids === "number" && poids > 0) ? poids : 10 });
+  }
+
+  /* ---------- validation live ---------- */
+  function problemes() {
+    var p = [];
+    try { ZC.validerZone(zone); }
+    catch (e) { p.push("❌ " + e.message); return p; }
+    if (!zone.monstres.length) p.push("⚠️ Aucun monstre coché : la zone n'aura aucune rencontre.");
+    var nbHautes = 0;
+    for (var y = 0; y < zone.h; y++) for (var x = 0; x < zone.w; x++) {
+      if (zone.tuiles[y][x] === T.HERBE_HAUTE) nbHautes++;
+    }
+    if (nbHautes === 0 && zone.monstres.length) p.push("⚠️ Aucune herbe haute : les rencontres ne pourront pas se déclencher.");
+    zone.liens.forEach(function (l) {
+      var connue = (window.ZONES && window.ZONES[l.zone]) || l.zone === zone.id || biblioContient(l.zone);
+      if (!connue) p.push("⚠️ Lien vers une zone inconnue : « " + l.zone + " »");
+    });
+    var ouverts = 0;
+    for (var x2 = 0; x2 < zone.w; x2++) {
+      if (!ZC.estBloquant(zone.tuiles[0][x2])) ouverts++;
+      if (!ZC.estBloquant(zone.tuiles[zone.h - 1][x2])) ouverts++;
+    }
+    for (var y2 = 1; y2 < zone.h - 1; y2++) {
+      if (!ZC.estBloquant(zone.tuiles[y2][0])) ouverts++;
+      if (!ZC.estBloquant(zone.tuiles[y2][zone.w - 1])) ouverts++;
+    }
+    if (ouverts > 0) p.push("⚠️ " + ouverts + " tuile(s) praticable(s) en bordure (sans mur naturel).");
+    return p;
+  }
+  function majValidation() {
+    var cont = $("validation-liste");
+    var p = problemes();
+    cont.innerHTML = p.length ? p.map(function (s) { return "<div>" + s + "</div>"; }).join("")
+      : '<div class="ok">✅ Zone valide : exporte-la et charge-la dans le jeu !</div>';
+  }
+
+  /* ---------- export / import ---------- */
+  function exporter() {
+    try {
+      return JSON.stringify(ZC.validerZone(zone));
+    } catch (e) {
+      return JSON.stringify(zone);      // export brut : le travail n'est pas perdu
+    }
+  }
+  function importer(texte) {
+    var z = ZC.validerZone(JSON.parse(texte));   // strict : l'éditeur ne charge que du valide
+    zone = JSON.parse(JSON.stringify(z));
+    return zone;
+  }
+
+  /* ---------- bibliothèque locale ---------- */
+  function lireBiblio() {
+    try {
+      var brut = localStorage.getItem(biblioCle);
+      var b = brut ? JSON.parse(brut) : { zones: {} };
+      if (!b.zones) b = { zones: {} };
+      return b;
+    } catch (e) { return { zones: {} }; }
+  }
+  function ecrireBiblio(b) { localStorage.setItem(biblioCle, JSON.stringify(b)); }
+  function biblioContient(id) { return !!lireBiblio().zones[id]; }
+  function sauverBiblio() {
+    var b = lireBiblio();
+    b.zones[zone.id] = JSON.parse(exporter());
+    ecrireBiblio(b);
+    majBiblio();
+    return Object.keys(b.zones);
+  }
+  function chargerBiblio(id) {
+    var b = lireBiblio();
+    if (!b.zones[id]) throw new Error("zone introuvable dans la bibliothèque : " + id);
+    zone = JSON.parse(JSON.stringify(b.zones[id]));
+    return zone;
+  }
+  function supprimerBiblio(id) {
+    var b = lireBiblio();
+    delete b.zones[id];
+    ecrireBiblio(b);
+    majBiblio();
+    return Object.keys(b.zones);
+  }
+  function listeBiblio() {
+    return Object.keys(lireBiblio().zones).sort();
+  }
+
+  /* ---------- interface ---------- */
+  function majChamps() {
+    $("zone-id").value = zone.id;
+    $("zone-nom").value = zone.nom;
+    $("zone-w").value = String(zone.w);
+    $("zone-h").value = String(zone.h);
+    var pct = Math.round(zone.tauxRencontre * 100);
+    $("zone-taux").value = String(pct);
+    $("taux-val").textContent = pct + "%";
+  }
+  function majMonstres() {
+    var cont = $("monstre-liste");
+    cont.innerHTML = "";
+    (window.MONSTRES_CFG || []).forEach(function (m) {
+      var actif = zone.monstres.some(function (z) { return z.id === m.id; });
+      var poids = 10;
+      zone.monstres.forEach(function (z) { if (z.id === m.id) poids = z.poids; });
+      var ligne = document.createElement("label");
+      ligne.className = "monstre";
+      var img = document.createElement("img");
+      var portrait = null;
+      (PORTRAITS || []).forEach(function (p) { if (p.id === m.id) portrait = p; });
+      if (portrait) img.setAttribute("src", portrait.src);
+      img.setAttribute("alt", m.nom);
+      var cocher = document.createElement("input");
+      cocher.type = "checkbox";
+      cocher.checked = actif;
+      cocher.id = "monstre-" + m.id;
+      var champPoids = document.createElement("input");
+      champPoids.type = "number";
+      champPoids.min = "1";
+      champPoids.value = String(poids);
+      champPoids.id = "poids-" + m.id;
+      var texte = document.createElement("span");
+      texte.textContent = m.nom;
+      var etoiles = document.createElement("small");
+      etoiles.textContent = " " + (m.rarete === "legendaire" ? "★★★" : m.rarete === "rare" ? "★★☆" : "★☆☆");
+      ligne.appendChild(cocher);
+      ligne.appendChild(img);
+      ligne.appendChild(texte);
+      ligne.appendChild(etoiles);
+      ligne.appendChild(champPoids);
+      ligne.onchange = function () {
+        setMonstre(m.id, cocher.checked, parseFloat(champPoids.value));
+        rafraichir();
+      };
+      cont.appendChild(ligne);
+    });
+  }
+  function majBiblio() {
+    var cont = $("biblio-liste");
+    cont.innerHTML = "";
+    listeBiblio().forEach(function (id) {
+      var ligne = document.createElement("div");
+      ligne.className = "biblio-item";
+      var bCharger = document.createElement("button");
+      bCharger.className = "action gris";
+      bCharger.textContent = "📂 " + id;
+      bCharger.onclick = function () {
+        try { chargerBiblio(id); rafraichir(); message("Zone « " + id + " » chargée."); }
+        catch (e) { message(e.message); }
+      };
+      var bSupprimer = document.createElement("button");
+      bSupprimer.className = "action rouge";
+      bSupprimer.textContent = "✕";
+      bSupprimer.onclick = function () {
+        supprimerBiblio(id);
+        message("Zone « " + id + " » supprimée de la bibliothèque.");
+      };
+      ligne.appendChild(bCharger);
+      ligne.appendChild(bSupprimer);
+      cont.appendChild(ligne);
+    });
+  }
+  function majOutils() {
+    var boutons = document.querySelectorAll("[data-outil]");
+    for (var i = 0; i < boutons.length; i++) {
+      if (boutons[i].getAttribute("data-outil") === outil) boutons[i].classList.add("actif");
+      else boutons[i].classList.remove("actif");
+    }
+  }
+  function rafraichir() {
+    majChamps(); majMonstres(); majValidation(); dessine();
+  }
+
+  /* ---------- rendu ---------- */
+  function couleurTuile(t) {
+    if (t === T.HERBE_HAUTE) return "#3f9e3a";
+    if (t === T.BUISSON) return "#1d6b2e";
+    if (t === T.SABLE) return "#e7d492";
+    if (ZC.estEauOuRive(t)) return "#4a90d9";
+    return "#78c04a";
+  }
+  function dessine() {
+    var c = $("canvas");
+    c.width = zone.w * TS;
+    c.height = zone.h * TS;
+    var g = (typeof c.getContext === "function") ? c.getContext("2d") : null;
+    if (!g) return;
+    for (var y = 0; y < zone.h; y++) {
+      for (var x = 0; x < zone.w; x++) {
+        var t = zone.tuiles[y][x];
+        if (imgTileset && imgTileset.complete) {
+          g.drawImage(imgTileset, (t % COLONNES) * TS, Math.floor(t / COLONNES) * TS, TS, TS, x * TS, y * TS, TS, TS);
+        } else {
+          g.fillStyle = couleurTuile(t);
+          g.fillRect(x * TS, y * TS, TS, TS);
+        }
+      }
+    }
+    zone.liens.forEach(function (l) {                 // marqueurs de liens
+      g.fillStyle = "rgba(58,120,255,.85)";
+      g.fillRect(l.x * TS + 3, l.y * TS + 3, TS - 6, TS - 6);
+      g.fillStyle = "#fff";
+      g.font = "bold 12px sans-serif";
+      g.fillText("→", l.x * TS + 8, l.y * TS + 16);
+    });
+    g.strokeStyle = "#e23c3c";                       // marqueur de départ
+    g.lineWidth = 3;
+    g.strokeRect(zone.depart.x * TS + 2, zone.depart.y * TS + 2, TS - 4, TS - 4);
+    g.fillStyle = "#e23c3c";
+    g.font = "bold 12px sans-serif";
+    g.fillText("D", zone.depart.x * TS + 8, zone.depart.y * TS + 17);
+  }
+
+  /* ---------- branchements DOM ---------- */
+  function branche() {
+    var boutons = document.querySelectorAll("[data-outil]");
+    for (var i = 0; i < boutons.length; i++) {
+      (function (b) {
+        b.onclick = function () {
+          outil = b.getAttribute("data-outil");
+          if (outil !== "lien") $("boite-lien").hidden = true;
+          majOutils();
+        };
+      })(boutons[i]);
+    }
+    var c = $("canvas");
+    if (c && typeof c.addEventListener === "function") {
+      var peindreSouris = false;
+      c.addEventListener("mousedown", function (ev) { peindreSouris = true; clicSouris(ev); });
+      c.addEventListener("mousemove", function (ev) { if (peindreSouris && outil !== "lien" && outil !== "depart") clicSouris(ev); });
+      c.addEventListener("mouseup", function () { peindreSouris = false; });
+      c.addEventListener("mouseleave", function () { peindreSouris = false; });
+    }
+    $("lien-valider").onclick = function () { validePanneauLien(); };
+    $("lien-annuler").onclick = function () { lienEnCours = null; $("boite-lien").hidden = true; };
+    $("lien-supprimer").onclick = function () {
+      if (lienEnCours) supprimeLien(lienEnCours.x, lienEnCours.y);
+      lienEnCours = null;
+      $("boite-lien").hidden = true;
+      rafraichir();
+    };
+    $("zone-id").onchange = function () {
+      var v = $("zone-id").value.trim();
+      if (/^[a-zA-Z0-9-]{2,32}$/.test(v)) { zone.id = v; rafraichir(); }
+      else { message("Identifiant invalide : 2 à 32 lettres, chiffres ou tirets."); majChamps(); }
+    };
+    $("zone-nom").onchange = function () { zone.nom = $("zone-nom").value.slice(0, 40) || zone.id; rafraichir(); };
+    $("btn-redimensionner").onclick = function () {
+      redimensionner($("zone-w").value, $("zone-h").value);
+      rafraichir();
+      message("Zone redimensionnée en " + zone.w + "×" + zone.h + ".");
+    };
+    $("btn-bordure").onclick = function () { bordureBuissons(); rafraichir(); };
+    $("btn-remplir-herbe").onclick = function () { remplirHerbe(); rafraichir(); };
+    $("zone-taux").oninput = function () {
+      $("taux-val").textContent = $("zone-taux").value + "%";
+    };
+    $("zone-taux").onchange = function () { setTaux($("zone-taux").value); rafraichir(); };
+    $("btn-export").onclick = function () {
+      $("export-json").value = exporter();
+      var p = problemes();
+      message(p.length ? "JSON généré, mais la zone a des problèmes à corriger." : "JSON prêt : copie-le !");
+    };
+    $("btn-copier").onclick = function () {
+      var texte = $("export-json").value;
+      if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(texte).then(function () { message("Copié dans le presse-papiers !"); });
+      } else { message("Copie manuellement le texte ci-dessous."); }
+    };
+    $("btn-import").onclick = function () {
+      try { importer($("export-json").value); rafraichir(); message("Zone importée !"); }
+      catch (e) { message("Import impossible : " + e.message); }
+    };
+    $("btn-sauver-biblio").onclick = function () {
+      sauverBiblio();
+      message("Zone « " + zone.id + " » sauvegardée dans la bibliothèque.");
+    };
+    $("btn-nouvelle").onclick = function () {
+      zone = zoneNeuve(20, 15);
+      rafraichir();
+      message("Nouvelle zone vierge.");
+    };
+    $("btn-exemple").onclick = function () {
+      try { importer(JSON.stringify(window.ZONES.prairie)); rafraichir(); message("Prairie d'exemple chargée."); }
+      catch (e) { message("Erreur : " + e.message); }
+    };
+  }
+
+  /* ---------- API exposée (tests Node + console du navigateur) ---------- */
+  window.Editeur = {
+    zone: function () { return zone; },
+    outil: function () { return outil; },
+    setOutil: function (o) { outil = o; },
+    clic: clic, peindre: peindre,
+    redimensionner: redimensionner, bordureBuissons: bordureBuissons, remplirHerbe: remplirHerbe,
+    poseDepart: poseDepart, poseLien: poseLien, supprimeLien: supprimeLien,
+    setTaux: setTaux, setMonstre: setMonstre,
+    problemes: problemes,
+    exporter: exporter, importer: importer,
+    sauverBiblio: sauverBiblio, chargerBiblio: chargerBiblio, supprimerBiblio: supprimerBiblio,
+    listeBiblio: listeBiblio,
+    rafraichir: rafraichir, dessine: dessine
+  };
+
+  branche();
+  rafraichir();
+  majBiblio();
+})();
+</script>
+</body>
+</html>
