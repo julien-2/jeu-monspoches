@@ -64,6 +64,25 @@ python3 tools/build-editeur.py     # → monspoches-editeur-zones.html
 python3 tools/gen-apercu.py        # → meadow-map.png (aperçu de la carte)
 ```
 
+## 📦 Fichiers volumineux (non versionnés)
+
+Pour garder le dépôt léger, trois fichiers ne sont pas commités et se
+régénèrent ou retéléchargent en une commande :
+
+| Fichier | Comment l'obtenir |
+| --- | --- |
+| `phaser.min.js` | `curl -O https://cdn.jsdelivr.net/npm/phaser@4.0.0/dist/phaser.min.js` |
+| `monspoches-iteration1.html` | `python3 build-single.py` (après le pipeline ci-dessus) |
+| `meadow-map.png` | `python3 tools/gen-apercu.py` |
+
+`monspoches-editeur-zones.html`, autonome et léger, est en revanche versionné
+tel quel. Les PNG du dossier `assets/` ne sont pas versionnés (licences :
+voir ci-dessous) : ils se régénèrent par `tools/build-assets.py`, qui
+télécharge le tileset (`keldaan-ag/pokemon-mystery-dungeon-tilesets`,
+`public/tilesets/TINY_MEADOW.png`), les sprites
+(`spriteserver.pmdcollab.org/assets/<id>/sprites.zip`) et les portraits
+(`raw.githubusercontent.com/PMDCollab/SpriteCollab/master/portrait/<id>/<Émotion>.png`).
+
 ## ✅ Tests
 
 ```bash
