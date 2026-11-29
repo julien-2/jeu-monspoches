@@ -106,6 +106,10 @@ BUILD=1 node test-logic.js   # vérifie en plus le monofichier construit
 BUILD=1 node test-game.js
 ```
 
+Le workflow CI construit d'abord les livrables, puis lance les tests en mode
+`BUILD=1` : `test-editeur.js` teste toujours l'éditeur **construit**
+(`monspoches-editeur-zones.html`), jamais les sources seules.
+
 ## ⚖️ Licences
 
 - **Code du jeu, éditeur, pipeline, banque de questions** : réutilisables

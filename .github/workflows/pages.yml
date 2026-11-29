@@ -48,18 +48,21 @@ jobs:
           python3 tools/gen-qcm.py
           python3 tools/build-assets.py
 
-      # Tests : le build ne part en ligne que si tout est au vert.
-      - name: Tests
-        run: |
-          node test-logic.js
-          node test-game.js
-          node test-editeur.js
-
+      # Les livrables sont construits AVANT les tests : test-editeur.js valide
+      # l'éditeur fraîchement construit (monspoches-editeur-zones.html), pas les
+      # sources ; BUILD=1 rejoue en plus logique et jeu sur le monofichier déployé.
       - name: Construire les livrables autonomes
         run: |
           python3 build-single.py
           python3 tools/build-editeur.py
           python3 tools/gen-apercu.py
+
+      # Tests : le build ne part en ligne que si tout est au vert.
+      - name: Tests
+        run: |
+          BUILD=1 node test-logic.js
+          BUILD=1 node test-game.js
+          node test-editeur.js
 
       - name: Assembler le site
         run: |
