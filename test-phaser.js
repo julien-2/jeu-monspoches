@@ -35,10 +35,15 @@ global.document = {
   documentElement: { style: {} },
   addEventListener: function () {}, removeEventListener: function () {}
 };
-/* Node fournit déjà un navigator (lecture seule) ; Phaser attend maxTouchPoints */
-try {
-  Object.defineProperty(global.navigator, "maxTouchPoints", { value: 0, configurable: true });
-} catch (e) { /* déjà présent : rien à faire */ }
+/* Node 20 n'a pas de navigator global (il arrive en Node 21) ; Node 21+ l'expose
+ * en lecture seule. Dans les deux cas, Phaser attend navigator.maxTouchPoints. */
+if (typeof global.navigator === "undefined" || global.navigator === null) {
+  global.navigator = { maxTouchPoints: 0, userAgent: "node", platform: "node" };
+} else {
+  try {
+    Object.defineProperty(global.navigator, "maxTouchPoints", { value: 0, configurable: true });
+  } catch (e) { /* déjà présent : rien à faire */ }
+}
 global.Image = function () {
   var img = { width: 0, height: 0, onload: null, onerror: null, src: "" };
   Object.defineProperty(img, "src", {
