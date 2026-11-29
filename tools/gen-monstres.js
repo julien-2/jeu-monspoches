@@ -31,7 +31,10 @@ function ecrirePNG(chemin, w, h, px) {
     brut[o++] = 1;
     const ligne = Buffer.alloc(w * 4);
     for (let x = 0; x < w; x++) { const p = px[y][x] || [0, 0, 0, 0]; ligne[x * 4] = p[0]; ligne[x * 4 + 1] = p[1]; ligne[x * 4 + 2] = p[2]; ligne[x * 4 + 3] = p[3]; }
-    for (let i = 4; i < w * 4; i++) ligne[i] = (ligne[i] - ligne[i - 4]) & 255;
+    /* filtre Sub sur les octets ORIGINAUX (cf. bug v2.1.3 : filtrer en place
+       sur des octets déjà filtrés corrompait les sprites) */
+    const orig = Buffer.from(ligne);
+    for (let i = 4; i < w * 4; i++) ligne[i] = (ligne[i] - orig[i - 4]) & 255;
     ligne.copy(brut, o); o += w * 4;
   }
   const ihdr = Buffer.alloc(13);

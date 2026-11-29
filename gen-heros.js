@@ -42,7 +42,11 @@ function ecrirePNG(chemin, w, h, px) {
       const [r, g, b, a] = px[y][x];
       ligne[x * 4] = r; ligne[x * 4 + 1] = g; ligne[x * 4 + 2] = b; ligne[x * 4 + 3] = a;
     }
-    for (let i = 4; i < w * 4; i++) ligne[i] = (ligne[i] - ligne[i - 4]) & 255;
+    /* filtre Sub : la norme PNG exige la différence avec l'octet ORIGINAL
+       situé 4 octets avant ; filtrer « en place » (sur des octets déjà filtrés)
+       corrompait toutes les planches (bug v2.1.3, sprites = bruit coloré). */
+    const orig = Buffer.from(ligne);
+    for (let i = 4; i < w * 4; i++) ligne[i] = (ligne[i] - orig[i - 4]) & 255;
     ligne.copy(brut, o); o += w * 4;
   }
   const ihdr = Buffer.alloc(13);

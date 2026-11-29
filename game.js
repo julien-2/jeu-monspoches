@@ -476,7 +476,7 @@
       this.compagnonPos = { x: cx, y: cy };
       this.compagnon = this.add.sprite(cx * TS + TS / 2, cy * TS + TS, "mp-" + cfg.id + "-idle").setOrigin(0.5, 1);
       this.compagnon.setDepth(9);
-      this.compagnon.setScale(0.8);                  // discret derrière le héros
+      this.compagnon.setScale(1);                   /* entier : le pixel art reste net (0.8 le brouillait) */
       this.compagnon.play("cmp-" + cfg.id);
     },
 
@@ -645,7 +645,7 @@
         });
       }
       this.add.rectangle(360, 150, 700, 220, 0xffffff, 0.0);   // zone de scène, discrète
-      this.spriteMP = this.add.sprite(230, 240, "mp-" + m.id + "-idle").setOrigin(0.5, 1);
+      this.spriteMP = this.add.sprite(230, 240, "mp-" + m.id + "-idle").setOrigin(0.5, 1).setScale(3);
       this.spriteMP.play("mp-" + m.id);
       this.portrait = this.add.image(580, 150, "mp-" + m.id + "-Surprised").setScale(2);
       this.portraitEmotion = "Surprised";
