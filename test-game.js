@@ -186,7 +186,11 @@ function SceneStub(config) {
     on: function (evt, fn) { moi._events[evt] = fn; }
   };
   this.scene = mkScenePlugin();
-  this.load = { image: function () {}, spritesheet: function () {} };
+  this.load = {
+    _appels: [],
+    image: function (k) { this._appels.push({ type: "image", cle: k }); },
+    spritesheet: function (k, url, cfg) { this._appels.push({ type: "spritesheet", cle: k, cfg: cfg }); }
+  };
 }
 function mkPhaser() {
   var P = { AUTO: "AUTO", Scale: { FIT: "FIT", CENTER_BOTH: "CENTER_BOTH" } };
@@ -298,6 +302,17 @@ test("4.1 le héros est affiché debout", function () {
 });
 test("4.1 la carte compte 20×15 tuiles", function () {
   assert.strictEqual(monde.carte.length, 300);
+});
+test("4.1 le tileset est chargé en spritesheet (frames de tuiles réelles)", function () {
+  monde.preload();
+  var appel = monde.load._appels.filter(function (a) { return a.cle === "meadow"; })[0];
+  assertVrai(!!appel, "meadow est chargé pendant le preload");
+  assert.strictEqual(appel.type, "spritesheet", "load.spritesheet et non load.image");
+  assert.strictEqual(appel.cfg.frameWidth, 24, "tuiles de 24 de large");
+  assert.strictEqual(appel.cfg.frameHeight, 24, "tuiles de 24 de haut");
+});
+test("4.1 chaque tuile de la carte porte sa frame numérique", function () {
+  assertVrai(monde.carte.every(function (img) { return typeof img.frame === "number"; }), "frames numériques");
 });
 test("4.1 HUD à zéro", function () {
   assertVrai(el("hud-captures").textContent.indexOf("0 MonsPoche") >= 0, el("hud-captures").textContent);
@@ -624,6 +639,13 @@ test("4.11 le sentier du nord mène au Bourg des Coccinelles", function () {
   assert.strictEqual(monde.px, 10); assert.strictEqual(monde.py, 12);
   eq(saveLue().position, { zone: "bourg", x: 10, y: 12 }, "position persistée dans le bourg");
   assert.strictEqual(monde.spritesPnj.length, 7, "les 7 PNJ sont affichés");
+  assertVrai(monde.spritesPnj.every(function (s) { return s.frame === undefined; }),
+    "aucune frame au constructeur des PNJ");
+  monde.spritesPnj.forEach(function (s) {
+    assert.strictEqual(s.anims.currentAnim && s.anims.currentAnim.key,
+      "pnj-" + s._pnj.personnage + "-arret-" + (s._pnj.dir || "Down"),
+      "PNJ " + s._pnj.nom + " : animation d'arrêt jouée");
+  });
   assertVrai(el("toast").textContent.indexOf("Coccinelles") >= 0, "toast d'arrivée : " + el("toast").textContent);
 });
 /* trajet vers la place : (10,12) -> (8,8), juste sous le Petit Nel */
@@ -640,7 +662,8 @@ test("4.11 se cogner à un PNJ ouvre le dialogue (et il bloque le passage)", fun
     "portrait du PNJ affiché");
   assert.strictEqual(el("dialogue-continuer").textContent, "Continuer ▶");
   var spriteEnfant = monde.spritesPnj.filter(function (s) { return s._pnj.personnage === "enfant"; })[0];
-  assert.strictEqual(spriteEnfant._texture, "pnj-enfant-Idle-Down", "le PNJ se tourne vers le héros");
+  assert.strictEqual(spriteEnfant.anims.currentAnim.key, "pnj-enfant-arret-Down", "le PNJ se tourne vers le héros");
+  assert.strictEqual(spriteEnfant._texture, "pnj-enfant-Idle-Down", "texture d'arrêt vers le bas");
 });
 test("4.11 les répliques cyclent puis le dialogue se ferme", function () {
   el("dialogue-continuer").onclick();
@@ -706,6 +729,7 @@ test("4.11 la tenue choisie survit à une relance", function () {
 });
 test("4.11 le compagnon (premier MonsPoche capté) suit le héros", function () {
   assert.ok(monde.compagnon, "le compagnon est affiché");
+  assert.strictEqual(monde.compagnon.frame, undefined, "pas de frame au constructeur du compagnon");
   assert.ok(monde.compagnonPos, "le compagnon a une tuile");
   var avant = { x: monde.px, y: monde.py };
   appuie("Right");                          // (5,12) -> (6,12)

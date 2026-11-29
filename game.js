@@ -246,7 +246,7 @@
     /* le PNJ se tourne vers le héros */
     var vers = { Up: "Down", Down: "Up", Left: "Right", Right: "Left" }[sc.dir] || "Down";
     (sc.spritesPnj || []).forEach(function (s) {
-      if (s._pnj === p) s.setTexture("pnj-" + p.personnage + "-Idle-" + vers, 0);
+      if (s._pnj === p) s.play("pnj-" + p.personnage + "-arret-" + vers);
     });
     sc.dialoguePnj = { pnj: p, i: 0 };
     $("dialogue-nom").textContent = p.nom;
@@ -314,7 +314,9 @@
 
     preload: function () {
       var sc = this;
-      this.load.image("meadow", U["meadow"]);
+      /* le tileset doit être chargé en spritesheet : une texture « image » n'a que la frame
+         __BASE, et add.image(..., numéro) replierait sur le tileset ENTIER (bug itération 2) */
+      this.load.spritesheet("meadow", U["meadow"], { frameWidth: TS, frameHeight: TS });
       window.PERSONNAGES.forEach(function (p) {
         ["Idle", "Walk"].forEach(function (a) {
           ["Down", "Up", "Left", "Right"].forEach(function (d) {
@@ -363,6 +365,21 @@
           });
         });
       }
+
+      /* animations d'arrêt des PNJ du village : les frames ne sont fiables au rendu
+         que posées par le système d'animations (comme le héros), pas au constructeur */
+      window.PERSONNAGES.forEach(function (p) {
+        if (p.cle.indexOf("pnj-") !== 0) return;
+        ["Down", "Up", "Left", "Right"].forEach(function (d) {
+          var k = p.cle + "-arret-" + d;
+          if (!sc.anims.exists(k)) {
+            sc.anims.create({
+              key: k, repeat: -1,
+              frames: [0, 1].map(function (f) { return { key: p.cle + "-Idle-" + d, frame: f, duration: 420 }; })
+            });
+          }
+        });
+      });
 
       /* carte + PNJ + héros + compagnon */
       this.carte = [];
@@ -419,10 +436,12 @@
       (this.spritesPnj || []).forEach(function (s) { s.destroy(); });
       this.spritesPnj = [];
       (this.zone.pnj || []).forEach(function (p) {
+        var dir = p.dir || "Down";
         var s = sc.add.sprite(p.x * TS + TS / 2, p.y * TS + TS,
-          "pnj-" + p.personnage + "-Idle-" + (p.dir || "Down"), 0).setOrigin(0.5, 1);
+          "pnj-" + p.personnage + "-Idle-" + dir).setOrigin(0.5, 1);
         s.setDepth(9);
         s._pnj = p;
+        s.play("pnj-" + p.personnage + "-arret-" + dir);
         sc.spritesPnj.push(s);
       });
     },
@@ -455,7 +474,7 @@
       }
       if (cx === null) return;                       // pas de place : il réapparaîtra au prochain pas
       this.compagnonPos = { x: cx, y: cy };
-      this.compagnon = this.add.sprite(cx * TS + TS / 2, cy * TS + TS, "mp-" + cfg.id + "-idle", 0).setOrigin(0.5, 1);
+      this.compagnon = this.add.sprite(cx * TS + TS / 2, cy * TS + TS, "mp-" + cfg.id + "-idle").setOrigin(0.5, 1);
       this.compagnon.setDepth(9);
       this.compagnon.setScale(0.8);                  // discret derrière le héros
       this.compagnon.play("cmp-" + cfg.id);
@@ -626,7 +645,7 @@
         });
       }
       this.add.rectangle(360, 150, 700, 220, 0xffffff, 0.0);   // zone de scène, discrète
-      this.spriteMP = this.add.sprite(230, 240, "mp-" + m.id + "-idle", 0).setOrigin(0.5, 1);
+      this.spriteMP = this.add.sprite(230, 240, "mp-" + m.id + "-idle").setOrigin(0.5, 1);
       this.spriteMP.play("mp-" + m.id);
       this.portrait = this.add.image(580, 150, "mp-" + m.id + "-Surprised").setScale(2);
       this.portraitEmotion = "Surprised";

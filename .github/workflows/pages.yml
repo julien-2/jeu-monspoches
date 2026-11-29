@@ -63,6 +63,7 @@ jobs:
           BUILD=1 node test-logic.js
           BUILD=1 node test-game.js
           node test-editeur.js
+          node test-phaser.js
 
       - name: Assembler le site
         run: |
